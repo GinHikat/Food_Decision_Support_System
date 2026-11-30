@@ -8,13 +8,12 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { OPTION_STYLES } from './RadarChart';
+import { PALETTE_SLOTS } from './RadarChart';
 
 export default function ScenarioDetailModal({ scenario, config, onClose }) {
   if (!scenario) return null;
 
-  const style = OPTION_STYLES[scenario.key];
-  const matchPct = Math.min(99, Math.max(55, Math.round(scenario.avgTopsis + 28)));
+  const style = PALETTE_SLOTS[0];
 
   return (
     <div
@@ -31,18 +30,22 @@ export default function ScenarioDetailModal({ scenario, config, onClose }) {
           style={{ backgroundColor: style.badgeBg }}
         >
           <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span
-                className="w-3 h-3 rounded-full inline-block"
-                style={{ backgroundColor: style.stroke }}
-              />
+            <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-lg font-bold text-[#13241c]">{scenario.title}</h2>
               <span
                 className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-white"
                 style={{ color: style.stroke }}
               >
-                Hợp {matchPct}% · TOPSIS {scenario.avgTopsis}/100
+                TOPSIS Cₖ* = {scenario.comboTopsisC?.toFixed(3)}
               </span>
+              {scenario.tags?.map((t) => (
+                <span
+                  key={t}
+                  className="px-2 py-0.5 rounded text-[11px] font-semibold bg-white text-[#13241c] border border-[#d6e5db]"
+                >
+                  {t}
+                </span>
+              ))}
             </div>
             <p className="text-xs text-[#475c51] mt-1">{scenario.subtitle}</p>
           </div>
@@ -89,8 +92,8 @@ export default function ScenarioDetailModal({ scenario, config, onClose }) {
 
         {/* Full Dish List */}
         <div className="p-6 overflow-y-auto space-y-3 bg-[#f4f8f5]">
-          <h3 className="text-xs font-semibold text-[#475c51] uppercase tracking-wide">
-            Chi tiết {scenario.items.length} món trong thực đơn (cho {config.partySize} người)
+          <h3 className="text-xs font-semibold text-[#475c51]">
+            Chi tiết {scenario.items.length} món trong tổ hợp (cho {config.partySize} người)
           </h3>
 
           {scenario.items.map((dish, idx) => (
@@ -124,7 +127,7 @@ export default function ScenarioDetailModal({ scenario, config, onClose }) {
                     ${dish.selling_price.toFixed(2)}
                   </div>
                   <div className="text-[11px] text-[#6b8075]">
-                    TOPSIS {dish.topsisScore}
+                    Tầng 1: {dish.topsisC?.toFixed(3)}
                   </div>
                 </div>
               </div>
@@ -132,7 +135,7 @@ export default function ScenarioDetailModal({ scenario, config, onClose }) {
               <div className="flex flex-wrap gap-2 text-[11px] font-mono text-[#475c51]">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#f4f8f5]">
                   <Flame className="w-3 h-3 text-[#d97724]" />
-                  {dish.calories} kcal (Độ no {dish.satiety_score}/5)
+                  {dish.calories} kcal (No {dish.satiety_score}/5)
                 </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#f4f8f5]">
                   <Users className="w-3 h-3 text-[#1e6f50]" />

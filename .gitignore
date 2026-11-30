@@ -34,6 +34,7 @@ env/
 .mypy_cache/
 .coverage
 htmlcov/
+docs/
 
 # XeLaTeX intermediate files (keep .tex, .bib, .pdf, images)
 report/*.aux

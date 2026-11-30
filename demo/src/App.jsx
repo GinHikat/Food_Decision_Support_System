@@ -1,35 +1,36 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowRight,
   BarChart3,
   BookOpen,
+  Calculator,
   Clock,
-  Flame,
+  Eye,
   Minus,
   Plus,
   RotateCcw,
   ShieldAlert,
   SlidersHorizontal,
   Star,
-  Table2,
   Users,
   Utensils,
   Wallet,
   X,
 } from 'lucide-react';
 import dssData from './data/dssData.json';
-import RadarChart, { OPTION_STYLES } from './components/RadarChart';
+import RadarChart, { PALETTE_SLOTS } from './components/RadarChart';
+import DecisionTable from './components/DecisionTable';
 import RestaurantMenuModal from './components/RestaurantMenuModal';
 import ScenarioDetailModal from './components/ScenarioDetailModal';
 import {
   ALLERGEN_OPTIONS,
+  COMBO_CRITERIA_META,
+  CRITERIA_META,
   CUISINE_OPTIONS,
   DIETARY_OPTIONS,
   MEAL_TYPE_OPTIONS,
-  buildThreeScenarios,
-  computeTopsisScores,
-  filterDishes,
+  evaluateDecisionMatrix,
+  generateAndRankCombos,
 } from './utils/dssEngine';
 
 const QUICK_SCENARIOS = [
@@ -44,27 +45,27 @@ const QUICK_PRIORITIES = [
   {
     id: 'balanced',
     label: 'Cân bằng',
-    weights: { wCost: 25, wPopular: 25, wHealthy: 25, wTaste: 25 },
+    weights: { wPrice: 20, wWait: 10, wCal: 15, wTaste: 15, wRating: 15, wPopular: 15, wPortion: 10 },
   },
   {
     id: 'cost',
     label: 'Tiết kiệm',
-    weights: { wCost: 55, wPopular: 25, wHealthy: 10, wTaste: 10 },
+    weights: { wPrice: 40, wWait: 10, wCal: 10, wTaste: 10, wRating: 10, wPopular: 10, wPortion: 10 },
   },
   {
     id: 'bestseller',
     label: 'Best-seller',
-    weights: { wCost: 15, wPopular: 55, wHealthy: 10, wTaste: 20 },
+    weights: { wPrice: 10, wWait: 10, wCal: 10, wTaste: 15, wRating: 15, wPopular: 35, wPortion: 5 },
   },
   {
     id: 'taste',
     label: 'Ăn ngon',
-    weights: { wCost: 10, wPopular: 25, wHealthy: 15, wTaste: 50 },
+    weights: { wPrice: 10, wWait: 5, wCal: 10, wTaste: 30, wRating: 30, wPopular: 10, wPortion: 5 },
   },
   {
     id: 'healthy',
     label: 'Healthy',
-    weights: { wCost: 15, wPopular: 15, wHealthy: 55, wTaste: 15 },
+    weights: { wPrice: 10, wWait: 10, wCal: 40, wTaste: 15, wRating: 10, wPopular: 5, wPortion: 10 },
   },
 ];
 
@@ -80,12 +81,7 @@ const DEFAULT_CONFIG = {
   dislikedIng: '',
   strictDisliked: false,
   favoriteCuisines: ['Italian', 'Southeast Asian'],
-  weights: {
-    wCost: 25,
-    wPopular: 25,
-    wHealthy: 25,
-    wTaste: 25,
-  },
+  weights: { ...QUICK_PRIORITIES[0].weights },
 };
 
 function mapPriorityToPreset(priority) {
@@ -111,9 +107,10 @@ export default function App() {
   const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [showCustomize, setShowCustomize] = useState(false);
   const [showMenuModal, setShowMenuModal] = useState(false);
-  const [detailScenarioKey, setDetailScenarioKey] = useState(null);
-  const [selectedOption, setSelectedOption] = useState('A');
-  const [activeTab, setActiveTab] = useState('radar'); // 'radar' | 'topsis'
+  const [detailComboId, setDetailComboId] = useState(null);
+  const [comboSort, setComboSort] = useState('topsis'); // 'topsis' | 'cost' | 'rating' | 'popular'
+  const [checkedComboIds, setCheckedComboIds] = useState([]);
+  const [bottomTab, setBottomTab] = useState('radar'); // 'radar' | 'formula'
 
   const handleLoadSession = (sessionId) => {
     if (sessionId === 'CUSTOM') {
@@ -179,40 +176,73 @@ export default function App() {
     }));
   };
 
-  const updateWeight = (key, val) => {
+  const updateWeight = (weightKey, val) => {
     setConfig((prev) => ({
       ...prev,
       sessionId: 'CUSTOM',
       priorityPreset: 'custom',
-      weights: { ...prev.weights, [key]: Number(val) },
+      weights: { ...prev.weights, [weightKey]: Number(val) },
     }));
   };
 
-  const totalWeight =
-    config.weights.wCost +
-      config.weights.wPopular +
-      config.weights.wHealthy +
-      config.weights.wTaste || 1;
-
-  const { valid, excluded } = useMemo(
-    () => filterDishes(dssData.menu, config),
+  const matrixResult = useMemo(
+    () => evaluateDecisionMatrix(dssData.menu, config),
     [config]
   );
 
-  const scoredDishes = useMemo(
-    () => computeTopsisScores(valid, config),
-    [valid, config]
+  const comboResult = useMemo(
+    () => generateAndRankCombos(matrixResult, config),
+    [matrixResult, config]
   );
 
-  const scenarios = useMemo(
-    () => buildThreeScenarios(scoredDishes, config),
-    [scoredDishes, config]
+  const sortedCombos = useMemo(() => {
+    const list = [...comboResult.combos];
+    if (comboSort === 'cost') {
+      list.sort((a, b) => a.totalCost - b.totalCost || b.comboTopsisC - a.comboTopsisC);
+    } else if (comboSort === 'rating') {
+      list.sort((a, b) => b.avgRating - a.avgRating || b.comboTopsisC - a.comboTopsisC);
+    } else if (comboSort === 'popular') {
+      list.sort((a, b) => b.totalUnitsSold - a.totalUnitsSold || b.comboTopsisC - a.comboTopsisC);
+    }
+    return list;
+  }, [comboResult.combos, comboSort]);
+
+  // Default to checking Top 3 combos whenever the feasible combo list changes
+  useEffect(() => {
+    const top3 = sortedCombos.slice(0, 3).map((c) => c.comboId);
+    setCheckedComboIds(top3);
+  }, [sortedCombos]);
+
+  const toggleCheckedCombo = (comboId) => {
+    setCheckedComboIds((prev) => {
+      if (prev.includes(comboId)) {
+        return prev.filter((id) => id !== comboId);
+      }
+      if (prev.length >= 4) {
+        return [...prev.slice(1), comboId]; // keep at most 4 on Radar
+      }
+      return [...prev, comboId];
+    });
+  };
+
+  const checkedCombos = useMemo(
+    () =>
+      checkedComboIds
+        .map((id) => comboResult.combos.find((c) => c.comboId === id))
+        .filter(Boolean),
+    [checkedComboIds, comboResult.combos]
   );
 
-  const activeDetailScenario = useMemo(
-    () => scenarios.find((s) => s.key === detailScenarioKey) || null,
-    [scenarios, detailScenarioKey]
+  const activeDetailCombo = useMemo(
+    () => comboResult.combos.find((c) => c.comboId === detailComboId) || null,
+    [comboResult.combos, detailComboId]
   );
+
+  // Highlight dishes of the #1 checked combo in the Stage-1 dish table
+  const highlightedDishIds = useMemo(() => {
+    const primary = checkedCombos[0];
+    return new Set((primary?.items || []).map((d) => d.id));
+  }, [checkedCombos]);
 
   const activeFilterCount =
     config.allergies.length +
@@ -221,15 +251,15 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#f4f8f5] text-[#13241c]">
-      {/* Fresh Organic Masthead */}
+      {/* Restrained Header */}
       <header className="border-b border-[#dce7df] bg-white">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="max-w-[1520px] mx-auto px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#13241c]">
-              Menu-DSS · Trợ Lý Chọn Thực Đơn Thông Minh
+            <h1 className="text-lg sm:text-xl font-bold tracking-[-0.02em] text-[#13241c]">
+              Menu-DSS · Hệ Hỗ Trợ Ra Quyết Định Thực Đơn (Two-Stage TOPSIS)
             </h1>
-            <p className="text-xs sm:text-sm text-[#475c51] mt-0.5">
-              Chọn nhanh nhu cầu bữa ăn — hệ thống tự động lọc món an toàn và đề xuất 4 kịch bản thực đơn tối ưu
+            <p className="text-xs text-[#5c7266]">
+              Tầng 1: HỘI + TOPSIS 39 món → Tầng 2: Sinh tổ hợp khả thi + Xếp hạng Combo để người dùng đối chiếu & lựa chọn
             </p>
           </div>
 
@@ -237,37 +267,33 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowMenuModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1e6f50] hover:bg-[#16593f] text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1e6f50] hover:bg-[#16593f] text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               <BookOpen className="w-3.5 h-3.5" />
               Mở menu nhà hàng ({dssData.menu.length} món)
             </button>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#eaf2ec] border border-[#d2e4d7] text-xs font-medium text-[#1e6f50] tabular-nums">
-              <Utensils className="w-3.5 h-3.5 text-[#1e6f50]" />
-              {valid.length}/{dssData.menu.length} hợp lệ
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#edf4ef] border border-[#d6e5db] text-xs font-mono text-[#1e6f50] tabular-nums">
+              <Utensils className="w-3.5 h-3.5" />
+              {matrixResult.valid.length}/{dssData.menu.length} món · {comboResult.totalFeasible} combo
             </span>
             <button
               type="button"
-              onClick={() => {
-                setConfig(DEFAULT_CONFIG);
-                setSelectedOption('A');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#dce7df] bg-white hover:bg-[#eaf2ec] text-xs font-medium text-[#13241c] transition-colors cursor-pointer"
+              onClick={() => setConfig(DEFAULT_CONFIG)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#dce7df] bg-white hover:bg-[#edf4ef] text-xs font-medium text-[#13241c] transition-colors cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-[#475c51]" />
+              <RotateCcw className="w-3.5 h-3.5 text-[#5c7266]" />
               Làm mới
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-[1280px] mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* TOP QUICK-PICK & COMMAND BAR */}
-        <section className="bg-white border border-[#dce7df] rounded-xl p-4 sm:p-5 space-y-4 shadow-[0_1px_3px_rgba(19,36,28,0.04)]">
-          {/* Row 1: Human-Friendly Quick Scenario Pills */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-[#6b8075] mr-1">
-              Thử nhanh tình huống:
+      <main className="max-w-[1520px] mx-auto px-4 sm:px-5 py-4 space-y-4">
+        {/* COMPACT TOP COMMAND BAR */}
+        <section className="bg-white border border-[#dce7df] rounded-xl px-4 py-3 space-y-3 shadow-[0_1px_2px_rgba(19,36,28,0.03)]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-medium text-[#6b8075] mr-1">
+              Phiên mẫu:
             </span>
             {QUICK_SCENARIOS.map((qs) => {
               const isActive = config.sessionId === qs.id;
@@ -276,10 +302,10 @@ export default function App() {
                   key={qs.id}
                   type="button"
                   onClick={() => handleLoadSession(qs.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#1e6f50] text-white border-[#1e6f50] font-semibold'
-                      : 'bg-[#f4f8f5] text-[#2c4237] border-[#d5e3d9] hover:border-[#1e6f50] hover:bg-[#eaf2ec]'
+                      ? 'bg-[#1e6f50] text-white border-[#1e6f50]'
+                      : 'bg-[#f4f8f5] text-[#2c4237] border-[#dce7df] hover:border-[#1e6f50]'
                   }`}
                 >
                   {qs.label}
@@ -288,10 +314,9 @@ export default function App() {
             })}
           </div>
 
-          {/* Row 2: Core Inline Controls */}
-          <div className="pt-3 border-t border-[#ebf2ed] grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
-            {/* Party Size Stepper */}
-            <div className="md:col-span-2 flex items-center justify-between gap-2 bg-[#f4f8f5] border border-[#dce7df] rounded-lg px-3 py-2">
+          <div className="pt-2.5 border-t border-[#edf4ef] grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            {/* Party Size */}
+            <div className="md:col-span-2 flex items-center justify-between gap-2 bg-[#f4f8f5] border border-[#dce7df] rounded-lg px-2.5 py-1.5">
               <span className="text-xs text-[#475c51] flex items-center gap-1 font-medium">
                 <Users className="w-3.5 h-3.5 text-[#1e6f50]" />
                 Người
@@ -306,12 +331,12 @@ export default function App() {
                       partySize: Math.max(1, p.partySize - 1),
                     }))
                   }
-                  className="w-6 h-6 rounded bg-white border border-[#cfe0d4] hover:bg-[#eaf2ec] flex items-center justify-center text-[#13241c] cursor-pointer"
+                  className="w-5 h-5 rounded bg-white border border-[#cfe0d4] hover:bg-[#edf4ef] flex items-center justify-center cursor-pointer"
                   aria-label="Giảm số người"
                 >
                   <Minus className="w-3 h-3" />
                 </button>
-                <span className="w-5 text-center font-mono text-sm font-bold tabular-nums text-[#13241c]">
+                <span className="w-4 text-center font-mono text-xs font-bold tabular-nums">
                   {config.partySize}
                 </span>
                 <button
@@ -323,7 +348,7 @@ export default function App() {
                       partySize: Math.min(10, p.partySize + 1),
                     }))
                   }
-                  className="w-6 h-6 rounded bg-white border border-[#cfe0d4] hover:bg-[#eaf2ec] flex items-center justify-center text-[#13241c] cursor-pointer"
+                  className="w-5 h-5 rounded bg-white border border-[#cfe0d4] hover:bg-[#edf4ef] flex items-center justify-center cursor-pointer"
                   aria-label="Tăng số người"
                 >
                   <Plus className="w-3 h-3" />
@@ -331,17 +356,17 @@ export default function App() {
               </div>
             </div>
 
-            {/* Inline Budget Slider */}
-            <div className="md:col-span-3 bg-[#f4f8f5] border border-[#dce7df] rounded-lg px-3 py-2">
-              <div className="flex items-center justify-between text-xs mb-1">
-                <span className="text-[#475c51] flex items-center gap-1.5 font-medium">
-                  <Wallet className="w-3.5 h-3.5 text-[#d97724]" />
+            {/* Budget */}
+            <div className="md:col-span-3 bg-[#f4f8f5] border border-[#dce7df] rounded-lg px-3 py-1.5">
+              <div className="flex items-center justify-between text-[11px] mb-0.5">
+                <span className="text-[#475c51] flex items-center gap-1 font-medium">
+                  <Wallet className="w-3 h-3 text-[#d97724]" />
                   Ngân sách
                 </span>
                 <span className="font-mono font-bold text-[#13241c] tabular-nums">
                   ${config.budgetLimit}{' '}
                   <span className="text-[10px] font-normal text-[#6b8075]">
-                    (~${Math.round(config.budgetLimit / config.partySize)}/ng)
+                    (${matrixResult.budgetPerPerson}/ng)
                   </span>
                 </span>
               </div>
@@ -362,7 +387,7 @@ export default function App() {
               />
             </div>
 
-            {/* Quick Priority Pills (including Best-seller) */}
+            {/* 5 Quick Priority Modes */}
             <div className="md:col-span-5 flex flex-wrap items-center gap-1 bg-[#f4f8f5] border border-[#dce7df] rounded-lg p-1">
               {QUICK_PRIORITIES.map((pr) => {
                 const active = config.priorityPreset === pr.id;
@@ -371,9 +396,9 @@ export default function App() {
                     key={pr.id}
                     type="button"
                     onClick={() => applyPriorityPreset(pr)}
-                    className={`flex-1 py-1.5 px-2 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`flex-1 py-1 px-2 rounded text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                       active
-                        ? 'bg-white text-[#1e6f50] font-semibold border border-[#c6dccd] shadow-xs'
+                        ? 'bg-white text-[#1e6f50] font-semibold border border-[#c6dccd]'
                         : 'text-[#475c51] hover:text-[#13241c] border border-transparent'
                     }`}
                   >
@@ -383,25 +408,23 @@ export default function App() {
               })}
             </div>
 
-            {/* Expandable Customize & Allergies Trigger */}
-            <div className="md:col-span-2 flex justify-end">
+            {/* Customize Toggle */}
+            <div className="md:col-span-2">
               <button
                 type="button"
                 onClick={() => setShowCustomize(!showCustomize)}
-                className={`w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                   showCustomize
                     ? 'bg-[#1e6f50] text-white border-[#1e6f50]'
-                    : 'bg-white text-[#13241c] border-[#cfe0d4] hover:border-[#1e6f50] hover:bg-[#f4f8f5]'
+                    : 'bg-white text-[#13241c] border-[#cfe0d4] hover:border-[#1e6f50]'
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>Tùy chỉnh</span>
+                <span>Trọng số & Dị ứng</span>
                 {activeFilterCount > 0 && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                      showCustomize
-                        ? 'bg-white text-[#1e6f50]'
-                        : 'bg-[#d97724] text-white'
+                    className={`px-1.5 rounded-full text-[10px] font-mono ${
+                      showCustomize ? 'bg-white text-[#1e6f50]' : 'bg-[#d97724] text-white'
                     }`}
                   >
                     {activeFilterCount}
@@ -413,38 +436,31 @@ export default function App() {
 
           {/* Progressive Disclosure Panel */}
           {showCustomize && (
-            <div className="pt-4 border-t border-[#dce7df] grid grid-cols-1 lg:grid-cols-3 gap-5">
-              {/* Column 1: 4 Fine Priority Sliders */}
-              <div className="space-y-3 bg-[#f4f8f5] border border-[#dce7df] rounded-lg p-4">
+            <div className="pt-3 border-t border-[#dce7df] grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="space-y-2 bg-[#f4f8f5] border border-[#dce7df] rounded-lg p-3.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold text-[#13241c]">
-                    Chỉnh chi tiết 4 thanh ưu tiên (TOPSIS)
+                    Trọng số 7 tiêu chí (G1–G7)
                   </h3>
-                  <span className="text-[11px] text-[#6b8075]">Tổng 100%</span>
+                  <span className="text-[10px] font-mono text-[#6b8075]">Σw = 100%</span>
                 </div>
-                {[
-                  { key: 'wCost', label: 'Ưu tiên giá rẻ' },
-                  { key: 'wPopular', label: 'Best-seller (Độ phổ biến)' },
-                  { key: 'wHealthy', label: 'Ăn kiêng / Healthy' },
-                  { key: 'wTaste', label: 'Trải nghiệm ngon & Hợp gu' },
-                ].map((item) => {
-                  const rawVal = config.weights[item.key];
-                  const pct = Math.round((rawVal / totalWeight) * 100);
+                {CRITERIA_META.map((c) => {
+                  const pct = Math.round(matrixResult.normWeights[c.key] * 100);
                   return (
-                    <div key={item.key}>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-[#2c4237]">{item.label}</span>
-                        <span className="font-mono font-semibold text-[#1e6f50] tabular-nums">
-                          {pct}%
+                    <div key={c.id}>
+                      <div className="flex justify-between text-[11px] mb-0.5">
+                        <span className="text-[#2c4237]">
+                          <strong>{c.id}</strong> · {c.name}
                         </span>
+                        <span className="font-mono font-semibold text-[#1e6f50]">{pct}%</span>
                       </div>
                       <input
                         type="range"
                         min={0}
-                        max={100}
+                        max={60}
                         step={5}
-                        value={rawVal}
-                        onChange={(e) => updateWeight(item.key, e.target.value)}
+                        value={config.weights[c.weightKey]}
+                        onChange={(e) => updateWeight(c.weightKey, e.target.value)}
                         className="dss-slider"
                       />
                     </div>
@@ -452,13 +468,11 @@ export default function App() {
                 })}
               </div>
 
-              {/* Column 2: Diet, Wait Time, Meal Type & All 30 Sessions */}
-              <div className="space-y-3 bg-[#f4f8f5] border border-[#dce7df] rounded-lg p-4">
+              <div className="space-y-3 bg-[#f4f8f5] border border-[#dce7df] rounded-lg p-3.5">
                 <h3 className="text-xs font-semibold text-[#13241c]">
-                  Chế độ ăn & Ngữ cảnh chi tiết
+                  Ngữ cảnh & Chế độ ăn
                 </h3>
-
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] text-[#6b8075] mb-1">Chế độ ăn</label>
                     <select
@@ -470,7 +484,7 @@ export default function App() {
                           dietaryPreference: e.target.value,
                         }))
                       }
-                      className="w-full rounded-md border border-[#cfe0d4] bg-white px-2.5 py-1.5 text-xs text-[#13241c] focus:outline-none focus:border-[#1e6f50]"
+                      className="w-full rounded-md border border-[#cfe0d4] bg-white px-2 py-1.5 text-xs focus:outline-none focus:border-[#1e6f50]"
                     >
                       {DIETARY_OPTIONS.map((d) => (
                         <option key={d.value} value={d.value}>
@@ -479,9 +493,8 @@ export default function App() {
                       ))}
                     </select>
                   </div>
-
                   <div>
-                    <label className="block text-[11px] text-[#6b8075] mb-1">Bữa ăn</label>
+                    <label className="block text-[11px] text-[#6b8075] mb-1">Loại bữa</label>
                     <select
                       value={config.mealType}
                       onChange={(e) =>
@@ -491,7 +504,7 @@ export default function App() {
                           mealType: e.target.value,
                         }))
                       }
-                      className="w-full rounded-md border border-[#cfe0d4] bg-white px-2.5 py-1.5 text-xs text-[#13241c] focus:outline-none focus:border-[#1e6f50]"
+                      className="w-full rounded-md border border-[#cfe0d4] bg-white px-2 py-1.5 text-xs focus:outline-none focus:border-[#1e6f50]"
                     >
                       {MEAL_TYPE_OPTIONS.map((m) => (
                         <option key={m.value} value={m.value}>
@@ -507,9 +520,7 @@ export default function App() {
                     <span className="text-[#475c51] flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" /> Thời gian chờ tối đa
                     </span>
-                    <span className="font-mono font-semibold text-[#13241c]">
-                      {config.maxWaitTime} phút
-                    </span>
+                    <span className="font-mono font-semibold">{config.maxWaitTime} phút</span>
                   </div>
                   <input
                     type="range"
@@ -530,12 +541,12 @@ export default function App() {
 
                 <div>
                   <label className="block text-[11px] text-[#6b8075] mb-1">
-                    Nạp từ 30 phiên dữ liệu mẫu (customer_sessions_master.csv)
+                    Nạp 1 trong 30 phiên mẫu (customer_sessions_master.csv)
                   </label>
                   <select
                     value={config.sessionId}
                     onChange={(e) => handleLoadSession(e.target.value)}
-                    className="w-full rounded-md border border-[#cfe0d4] bg-white px-2.5 py-1.5 text-xs text-[#13241c] focus:outline-none focus:border-[#1e6f50]"
+                    className="w-full rounded-md border border-[#cfe0d4] bg-white px-2 py-1.5 text-xs focus:outline-none focus:border-[#1e6f50]"
                   >
                     <option value="CUSTOM">-- Đang tùy chỉnh thủ công --</option>
                     {dssData.sessions.map((s) => (
@@ -547,28 +558,27 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Column 3: Allergies, Cuisines & Disliked Ingredients */}
-              <div className="space-y-3 bg-[#f4f8f5] border border-[#dce7df] rounded-lg p-4">
+              <div className="space-y-3 bg-[#f4f8f5] border border-[#dce7df] rounded-lg p-3.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold text-[#13241c] flex items-center gap-1.5">
                     <ShieldAlert className="w-3.5 h-3.5 text-[#d97724]" />
-                    Dị ứng & Sở thích ẩm thực
+                    Dị ứng & Sở thích
                   </h3>
                   <button
                     type="button"
                     onClick={() => setShowCustomize(false)}
                     className="text-[#6b8075] hover:text-[#13241c] cursor-pointer"
-                    aria-label="Đóng bảng tùy chỉnh"
+                    aria-label="Đóng"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
                 <div>
-                  <span className="block text-[11px] text-[#6b8075] mb-1.5">
-                    Loại trừ tuyệt đối chất gây dị ứng:
+                  <span className="block text-[11px] text-[#6b8075] mb-1">
+                    Dị ứng (Lọc cứng HỘI):
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1">
                     {ALLERGEN_OPTIONS.map((al) => {
                       const active = config.allergies.includes(al);
                       return (
@@ -576,9 +586,9 @@ export default function App() {
                           key={al}
                           type="button"
                           onClick={() => toggleAllergy(al)}
-                          className={`px-2 py-1 rounded text-[11px] font-medium border transition-colors cursor-pointer ${
+                          className={`px-2 py-0.5 rounded text-[11px] font-medium border cursor-pointer ${
                             active
-                              ? 'bg-[#d97724] text-white border-[#d97724] font-semibold'
+                              ? 'bg-[#d97724] text-white border-[#d97724]'
                               : 'bg-white text-[#475c51] border-[#d5e3d9] hover:border-[#d97724]'
                           }`}
                         >
@@ -590,10 +600,10 @@ export default function App() {
                 </div>
 
                 <div>
-                  <span className="block text-[11px] text-[#6b8075] mb-1.5">
-                    Ẩm thực yêu thích:
+                  <span className="block text-[11px] text-[#6b8075] mb-1">
+                    Ẩm thực yêu thích (G4):
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1">
                     {CUISINE_OPTIONS.map((cu) => {
                       const active = config.favoriteCuisines.includes(cu);
                       return (
@@ -601,9 +611,9 @@ export default function App() {
                           key={cu}
                           type="button"
                           onClick={() => toggleCuisine(cu)}
-                          className={`px-2 py-1 rounded text-[11px] font-medium border transition-colors cursor-pointer ${
+                          className={`px-2 py-0.5 rounded text-[11px] font-medium border cursor-pointer ${
                             active
-                              ? 'bg-[#1e6f50] text-white border-[#1e6f50] font-semibold'
+                              ? 'bg-[#1e6f50] text-white border-[#1e6f50]'
                               : 'bg-white text-[#475c51] border-[#d5e3d9] hover:border-[#1e6f50]'
                           }`}
                         >
@@ -614,386 +624,280 @@ export default function App() {
                   </div>
                 </div>
 
-                <div>
-                  <input
-                    type="text"
-                    placeholder="Nguyên liệu không thích (vd: mushrooms, garlic)"
-                    value={config.dislikedIng}
-                    onChange={(e) =>
-                      setConfig((p) => ({
-                        ...p,
-                        sessionId: 'CUSTOM',
-                        dislikedIng: e.target.value,
-                      }))
-                    }
-                    className="w-full rounded-md border border-[#cfe0d4] bg-white px-2.5 py-1.5 text-xs text-[#13241c] placeholder-[#7d9387] focus:outline-none focus:border-[#1e6f50]"
-                  />
-                </div>
+                <input
+                  type="text"
+                  placeholder="Nguyên liệu không thích (vd: mushrooms, garlic)"
+                  value={config.dislikedIng}
+                  onChange={(e) =>
+                    setConfig((p) => ({
+                      ...p,
+                      sessionId: 'CUSTOM',
+                      dislikedIng: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-md border border-[#cfe0d4] bg-white px-2.5 py-1.5 text-xs placeholder-[#7d9387] focus:outline-none focus:border-[#1e6f50]"
+                />
               </div>
             </div>
           )}
         </section>
 
-        {/* EMPTY STATE */}
-        {scenarios.length === 0 ? (
-          <div className="bg-white border border-[#dce7df] rounded-xl p-10 text-center">
-            <AlertTriangle className="w-8 h-8 text-[#d97724] mx-auto mb-3" />
-            <h2 className="text-base font-semibold text-[#13241c]">
-              Không còn món ăn nào phù hợp với tất cả bộ lọc hiện tại
-            </h2>
-            <p className="text-sm text-[#475c51] mt-1 max-w-md mx-auto">
-              Hãy thử giảm bớt danh sách dị ứng, đổi chế độ ăn hoặc tăng thời gian chờ tối đa ({config.maxWaitTime} phút).
-            </p>
-            <button
-              type="button"
-              onClick={() => setConfig(DEFAULT_CONFIG)}
-              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1e6f50] text-white text-sm font-semibold hover:bg-[#16593f] cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Đặt lại bộ lọc
-            </button>
+        {/* 50 / 50 SPLIT WORKBENCH */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          {/* LEFT 50%: STAGE 1 (39x7) & STAGE 2 (COMBOSx5) DECISION TABLE */}
+          <div className="xl:col-span-6">
+            <DecisionTable
+              matrixResult={matrixResult}
+              comboResult={comboResult}
+              highlightedDishIds={highlightedDishIds}
+              checkedComboIds={checkedComboIds}
+            />
           </div>
-        ) : (
-          <>
-            {/* COMPACT 2x2 RECTANGULAR GRID OF 4 RECOMMENDED MENUS */}
-            <section className="space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
-                <h2 className="text-lg font-bold text-[#13241c]">
-                  Danh sách các thực đơn tốt nhất cho bạn
+
+          {/* RIGHT 50%: RANKED COMBO LIST (#1..#M) + CHECKBOX-DRIVEN RADAR CHART */}
+          <div className="xl:col-span-6 space-y-4">
+            {sortedCombos.length === 0 ? (
+              <div className="bg-white border border-[#dce7df] rounded-xl p-8 text-center">
+                <AlertTriangle className="w-7 h-7 text-[#d97724] mx-auto mb-2" />
+                <h2 className="text-sm font-semibold text-[#13241c]">
+                  Không sinh được tổ hợp thực đơn nào thỏa mãn toàn bộ ràng buộc
                 </h2>
-                <p className="text-xs text-[#6b8075]">
-                  Nhấn vào từng thẻ để xem đầy đủ danh sách món, nguyên liệu và thông số dinh dưỡng
+                <p className="text-xs text-[#5c7266] mt-1">
+                  Hãy nới lỏng dị ứng, chế độ ăn hoặc tăng ngân sách / thời gian chờ tối đa.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setConfig(DEFAULT_CONFIG)}
+                  className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1e6f50] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Đặt lại bộ lọc
+                </button>
               </div>
+            ) : (
+              <>
+                {/* 1. RANKED COMBO LIST (Output cuối cùng là Rank theo Combo!) */}
+                <section className="bg-white border border-[#dce7df] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(19,36,28,0.03)]">
+                  <div className="px-4 py-2.5 border-b border-[#dce7df] bg-[#f8fbf9] flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-bold text-[#13241c]">
+                        Bảng Xếp Hạng Combo Đề Xuất ({comboResult.totalFeasible} tổ hợp khả thi)
+                      </h2>
+                      <p className="text-[11px] text-[#6b8075]">
+                        Tích chọn tối đa 4 combo để đối chiếu trên Radar · Nhấn vào dòng để xem chi tiết
+                      </p>
+                    </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {scenarios.map((sc) => {
-                  const style = OPTION_STYLES[sc.key];
-                  const isSelected = selectedOption === sc.key;
-                  const matchPct = Math.min(99, Math.max(55, Math.round(sc.avgTopsis + 28)));
-                  const dishPreview = sc.items.map((d) => d.dish_name).join(' · ');
-
-                  return (
-                    <article
-                      key={sc.key}
-                      onClick={() => {
-                        setSelectedOption(sc.key);
-                        setDetailScenarioKey(sc.key);
-                      }}
-                      className={`group rounded-xl p-4 flex flex-col justify-between transition-all cursor-pointer border bg-white ${
-                        isSelected
-                          ? 'shadow-[0_4px_16px_rgba(19,36,28,0.08)]'
-                          : 'border-[#dce7df] hover:border-[#9ebea9] hover:shadow-xs'
-                      }`}
-                      style={{
-                        borderColor: isSelected ? style.stroke : undefined,
-                      }}
-                    >
-                      {/* Top Line: Title + Badge */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{ backgroundColor: style.stroke }}
-                            />
-                            <h3 className="text-sm sm:text-base font-bold text-[#13241c] truncate">
-                              {sc.title}
-                            </h3>
-                          </div>
-                          <p className="text-xs text-[#475c51] mt-0.5 truncate">{sc.subtitle}</p>
-                        </div>
-
-                        <span
-                          className="shrink-0 px-2.5 py-1 rounded-md text-xs font-mono font-bold"
-                          style={{
-                            backgroundColor: style.badgeBg,
-                            color: style.stroke,
-                          }}
+                    <div className="flex items-center gap-1 bg-[#edf4ef] p-0.5 rounded-lg border border-[#d6e5db] text-[11px]">
+                      {[
+                        { id: 'topsis', label: 'TOPSIS' },
+                        { id: 'cost', label: 'Rẻ nhất' },
+                        { id: 'rating', label: 'Rating' },
+                        { id: 'popular', label: 'Best-seller' },
+                      ].map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => setComboSort(s.id)}
+                          className={`px-2 py-1 rounded-md font-medium cursor-pointer transition-colors ${
+                            comboSort === s.id
+                              ? 'bg-white text-[#1e6f50] font-semibold'
+                              : 'text-[#475c51] hover:text-[#13241c]'
+                          }`}
                         >
-                          Hợp {matchPct}%
-                        </span>
-                      </div>
-
-                      {/* Compact 4-Metric Horizontal Strip */}
-                      <div className="mt-3 grid grid-cols-4 gap-2 py-2 px-3 rounded-lg bg-[#f4f8f5] border border-[#e3ede6] text-center tabular-nums">
-                        <div>
-                          <div className="text-[10px] text-[#6b8075]">Tổng tiền</div>
-                          <div className="text-xs sm:text-sm font-mono font-bold text-[#13241c]">
-                            ${sc.totalCost.toFixed(2)}
-                          </div>
-                        </div>
-                        <div className="border-l border-[#dce7df]">
-                          <div className="text-[10px] text-[#6b8075]">Số món</div>
-                          <div className="text-xs sm:text-sm font-mono font-semibold text-[#13241c]">
-                            {sc.items.length} món
-                          </div>
-                        </div>
-                        <div className="border-l border-[#dce7df]">
-                          <div className="text-[10px] text-[#6b8075]">Calo/người</div>
-                          <div className="text-xs sm:text-sm font-mono font-semibold text-[#13241c] flex items-center justify-center gap-0.5">
-                            <Flame className="w-3 h-3 text-[#d97724]" />
-                            {sc.kcalPerPerson}
-                          </div>
-                        </div>
-                        <div className="border-l border-[#dce7df]">
-                          <div className="text-[10px] text-[#6b8075]">Đánh giá</div>
-                          <div className="text-xs sm:text-sm font-mono font-semibold text-[#13241c] flex items-center justify-center gap-0.5">
-                            <Star className="w-3 h-3 text-[#d97724] fill-[#d97724]" />
-                            {sc.avgRating}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Bottom Line: Compact Dish Preview + Click Cue */}
-                      <div className="mt-3 pt-2.5 border-t border-[#edf4ef] flex items-center justify-between gap-3 text-xs">
-                        <p className="text-[#475c51] truncate">{dishPreview}</p>
-                        <span
-                          className="shrink-0 inline-flex items-center gap-1 font-semibold group-hover:translate-x-0.5 transition-transform"
-                          style={{ color: style.stroke }}
-                        >
-                          Xem chi tiết
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </span>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* ANALYTICAL TABS */}
-            <section className="bg-white border border-[#dce7df] rounded-xl overflow-hidden shadow-[0_1px_3px_rgba(19,36,28,0.04)]">
-              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-[#dce7df] bg-[#f8fbf9]">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('radar')}
-                    className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      activeTab === 'radar'
-                        ? 'bg-[#1e6f50] text-white'
-                        : 'text-[#475c51] hover:bg-[#eaf2ec] hover:text-[#13241c]'
-                    }`}
-                  >
-                    <BarChart3 className="w-3.5 h-3.5" />
-                    Biểu đồ Radar & So sánh trực quan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('topsis')}
-                    className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      activeTab === 'topsis'
-                        ? 'bg-[#1e6f50] text-white'
-                        : 'text-[#475c51] hover:bg-[#eaf2ec] hover:text-[#13241c]'
-                    }`}
-                  >
-                    <Table2 className="w-3.5 h-3.5" />
-                    Góc phân tích TOPSIS ({scoredDishes.length} hợp lệ / {excluded.length} bị loại)
-                  </button>
-                </div>
-
-                {excluded.length > 0 && (
-                  <span className="text-[11px] text-[#6b8075]">
-                    Đã tự động lọc bỏ {excluded.length} món không phù hợp (hết hàng / dị ứng / thời gian)
-                  </span>
-                )}
-              </div>
-
-              {activeTab === 'radar' ? (
-                <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                  {/* Left: Radar Spider Chart */}
-                  <div className="lg:col-span-6">
-                    <RadarChart
-                      scenarios={scenarios}
-                      selectedKey={selectedOption}
-                      onSelectKey={setSelectedOption}
-                    />
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
-                  {/* Right: Concise Comparison Table & Takeaways */}
-                  <div className="lg:col-span-6 space-y-4">
-                    <div>
-                      <h3 className="text-sm font-bold text-[#13241c] mb-2.5">
-                        Bảng đối chiếu nhanh 4 phương án
-                      </h3>
-                      <div className="overflow-x-auto rounded-lg border border-[#dce7df]">
-                        <table className="w-full text-xs border-collapse tabular-nums">
-                          <thead>
-                            <tr className="bg-[#f4f8f5] text-[#6b8075] border-b border-[#dce7df]">
-                              <th className="py-2 px-2.5 text-left font-medium">Tiêu chí</th>
-                              {scenarios.map((sc) => (
-                                <th
-                                  key={sc.key}
-                                  className="py-2 px-2.5 text-right font-semibold"
-                                  style={{ color: OPTION_STYLES[sc.key].stroke }}
+                  {/* Compact Scrollable Ranked Rows (Top 20 Combos) */}
+                  <div className="overflow-y-auto max-h-[340px] divide-y divide-[#edf4ef]">
+                    {sortedCombos.slice(0, 20).map((cb, idx) => {
+                      const checkIdx = checkedComboIds.indexOf(cb.comboId);
+                      const isChecked = checkIdx !== -1;
+                      const slotColor = isChecked
+                        ? PALETTE_SLOTS[checkIdx % PALETTE_SLOTS.length].stroke
+                        : null;
+                      const dishNames = cb.items.map((d) => d.dish_name).join(' + ');
+
+                      return (
+                        <div
+                          key={cb.comboId}
+                          className={`px-3.5 py-2 flex items-center justify-between gap-2.5 text-xs transition-colors tabular-nums ${
+                            isChecked ? 'bg-[#f4f9f6]' : 'hover:bg-[#f8fbf9]'
+                          }`}
+                        >
+                          {/* Checkbox + Rank + Dish Summary */}
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleCheckedCombo(cb.comboId)}
+                              className="w-3.5 h-3.5 cursor-pointer shrink-0"
+                              style={{ accentColor: slotColor || '#1e6f50' }}
+                              aria-label={`Chọn Combo #${cb.comboRank} để so sánh`}
+                            />
+                            <span
+                              className="w-7 font-mono text-[11px] font-bold shrink-0"
+                              style={{ color: slotColor || '#6b8075' }}
+                            >
+                              #{idx + 1}
+                            </span>
+
+                            <button
+                              type="button"
+                              onClick={() => setDetailComboId(cb.comboId)}
+                              className="min-w-0 flex-1 text-left cursor-pointer group"
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className="font-semibold text-[#13241c] group-hover:text-[#1e6f50] truncate"
+                                  title={dishNames}
                                 >
-                                  Opt {sc.key}
-                                </th>
-                              ))}
+                                  {dishNames}
+                                </span>
+                                {cb.tags.map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="shrink-0 px-1.5 py-0 rounded text-[9px] font-semibold bg-[#edf4ef] text-[#1e6f50] border border-[#d6e5db]"
+                                  >
+                                    {tag}
+                                  </span>
+                                ))}
+                              </div>
+                              <div className="text-[10px] text-[#6b8075] flex items-center gap-1.5 mt-0.5">
+                                <span>{cb.items.length} món</span>
+                                <span>·</span>
+                                <span>{cb.kcalPerPerson} kcal/ng</span>
+                                <span>·</span>
+                                <span className="inline-flex items-center gap-0.5">
+                                  <Star className="w-2.5 h-2.5 text-[#d97724] fill-[#d97724]" />
+                                  {cb.avgRating}
+                                </span>
+                                <span>·</span>
+                                <span>{cb.maxPrepTime}p</span>
+                              </div>
+                            </button>
+                          </div>
+
+                          {/* Right Metrics: Price + Score Bar + C_k* + Eye Icon */}
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            <span className="font-mono font-semibold text-[#13241c] w-14 text-right">
+                              ${cb.totalCost.toFixed(2)}
+                            </span>
+                            <div className="w-16 hidden sm:block">
+                              <div className="h-1.5 w-full rounded-full bg-[#edf4ef] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full"
+                                  style={{
+                                    width: `${Math.round(cb.comboTopsisC * 100)}%`,
+                                    backgroundColor: slotColor || '#1e6f50',
+                                  }}
+                                />
+                              </div>
+                            </div>
+                            <span className="w-10 text-right font-mono font-bold text-[#1e6f50]">
+                              {cb.comboTopsisC.toFixed(3)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setDetailComboId(cb.comboId)}
+                              className="p-1 rounded text-[#6b8075] hover:bg-[#edf4ef] hover:text-[#13241c] cursor-pointer"
+                              title="Xem chi tiết combo"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* 2. BOTTOM TAB PANEL: RADAR FOR CHECKED COMBOS vs. 2-STAGE FORMULAS */}
+                <section className="bg-white border border-[#dce7df] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(19,36,28,0.03)]">
+                  <div className="px-4 py-2 border-b border-[#dce7df] bg-[#f8fbf9] flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setBottomTab('radar')}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                          bottomTab === 'radar'
+                            ? 'bg-[#1e6f50] text-white'
+                            : 'text-[#475c51] hover:bg-[#edf4ef]'
+                        }`}
+                      >
+                        <BarChart3 className="w-3.5 h-3.5" />
+                        Radar đối chiếu ({checkedCombos.length} combo)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBottomTab('formula')}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                          bottomTab === 'formula'
+                            ? 'bg-[#1e6f50] text-white'
+                            : 'text-[#475c51] hover:bg-[#edf4ef]'
+                        }`}
+                      >
+                        <Calculator className="w-3.5 h-3.5" />
+                        Công thức 2 Tầng
+                      </button>
+                    </div>
+                    {matrixResult.spearmanRho !== null && (
+                      <span className="text-[11px] font-mono text-[#5c7266]">
+                        ρ(TOPSIS,WSM) = {matrixResult.spearmanRho.toFixed(3)}
+                      </span>
+                    )}
+                  </div>
+
+                  {bottomTab === 'radar' ? (
+                    <div className="p-4">
+                      <RadarChart combos={checkedCombos} />
+                    </div>
+                  ) : (
+                    <div className="p-4 space-y-3 text-xs max-h-[340px] overflow-y-auto">
+                      <p className="text-[#475c51] leading-relaxed">
+                        <strong>Tầng 1 (Món lẻ 39×7):</strong> Lọc cứng HỘI → chuẩn hóa{' '}
+                        <span className="font-mono text-[#13241c]">rᵢⱼ ∈ [0, 1]</span> → TOPSIS{' '}
+                        <span className="font-mono text-[#13241c]">Cᵢ*</span> để lấy Top-K mỗi danh mục.{' '}
+                        <strong>Tầng 2 (Tổ hợp Combo):</strong> Sinh tổ hợp thỏa ngân sách & khẩu phần → TOPSIS 5 tiêu chí{' '}
+                        <span className="font-mono text-[#13241c]">K1–K5</span> → xếp hạng toàn bộ combo khả thi.
+                      </p>
+
+                      <div className="overflow-x-auto rounded-lg border border-[#dce7df]">
+                        <table className="w-full text-[11px] border-collapse tabular-nums">
+                          <thead>
+                            <tr className="bg-[#f4f8f5] border-b border-[#dce7df] text-[#5c7266]">
+                              <th className="py-1.5 px-2 text-left">Tiêu chí Tầng 2</th>
+                              <th className="py-1.5 px-2 text-left">Công thức cấp Combo [0–1]</th>
+                              <th className="py-1.5 px-2 text-right">wₖ</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#edf4ef]">
-                            <tr>
-                              <td className="py-2 px-2.5 text-[#475c51]">Tổng chi phí</td>
-                              {scenarios.map((sc) => (
-                                <td key={sc.key} className="py-2 px-2.5 text-right font-mono font-semibold text-[#13241c]">
-                                  ${sc.totalCost.toFixed(2)}
+                            {COMBO_CRITERIA_META.map((c) => (
+                              <tr key={c.id}>
+                                <td className="py-1.5 px-2 font-semibold text-[#13241c] whitespace-nowrap">
+                                  {c.id} · {c.name}
                                 </td>
-                              ))}
-                            </tr>
-                            <tr>
-                              <td className="py-2 px-2.5 text-[#475c51]">TOPSIS TB</td>
-                              {scenarios.map((sc) => (
-                                <td key={sc.key} className="py-2 px-2.5 text-right font-mono font-semibold text-[#1e6f50]">
-                                  {sc.avgTopsis}
+                                <td className="py-1.5 px-2 font-mono text-[10px] text-[#475c51]">
+                                  {c.formula}
                                 </td>
-                              ))}
-                            </tr>
-                            <tr>
-                              <td className="py-2 px-2.5 text-[#475c51]">Calo / người</td>
-                              {scenarios.map((sc) => (
-                                <td key={sc.key} className="py-2 px-2.5 text-right font-mono text-[#13241c]">
-                                  {sc.kcalPerPerson}
+                                <td className="py-1.5 px-2 text-right font-mono font-semibold text-[#1e6f50]">
+                                  {(comboResult.comboWeights[c.key] * 100).toFixed(0)}%
                                 </td>
-                              ))}
-                            </tr>
-                            <tr>
-                              <td className="py-2 px-2.5 text-[#475c51]">Chờ tối đa</td>
-                              {scenarios.map((sc) => (
-                                <td key={sc.key} className="py-2 px-2.5 text-right font-mono text-[#13241c]">
-                                  {sc.maxPrepTime}p
-                                </td>
-                              ))}
-                            </tr>
-                            <tr>
-                              <td className="py-2 px-2.5 text-[#475c51]">Đa dạng</td>
-                              {scenarios.map((sc) => (
-                                <td key={sc.key} className="py-2 px-2.5 text-right font-mono text-[#13241c]">
-                                  {sc.uniqueCategories}N·{sc.uniqueCuisines}G
-                                </td>
-                              ))}
-                            </tr>
+                              </tr>
+                            ))}
                           </tbody>
                         </table>
                       </div>
                     </div>
-
-                    {/* Plain Vietnamese Trade-off Takeaways */}
-                    <div className="space-y-2">
-                      <h3 className="text-sm font-bold text-[#13241c]">
-                        Gợi ý chốt phương án
-                      </h3>
-                      {scenarios.map((sc) => {
-                        const st = OPTION_STYLES[sc.key];
-                        return (
-                          <div
-                            key={sc.key}
-                            onClick={() => setSelectedOption(sc.key)}
-                            className={`p-2.5 rounded-lg border transition-colors cursor-pointer ${
-                              selectedOption === sc.key
-                                ? 'bg-[#f4f8f5]'
-                                : 'bg-white border-[#dce7df] hover:border-[#b5cdbe]'
-                            }`}
-                            style={{
-                              borderColor: selectedOption === sc.key ? st.stroke : undefined,
-                            }}
-                          >
-                            <div className="text-xs font-semibold flex items-center gap-2 text-[#13241c]">
-                              <span
-                                className="w-2 h-2 rounded-full"
-                                style={{ backgroundColor: st.stroke }}
-                              />
-                              {sc.title}
-                            </div>
-                            <p className="text-xs text-[#475c51] mt-0.5 leading-relaxed">
-                              {sc.key === 'A' && (
-                                <>
-                                  Hài hòa nhất theo trọng số hiện tại (TOPSIS{' '}
-                                  <strong className="text-[#13241c]">{sc.avgTopsis}/100</strong>), dùng{' '}
-                                  <strong className="text-[#13241c]">{sc.budgetUsedPct}%</strong> ngân sách.
-                                </>
-                              )}
-                              {sc.key === 'B' && (
-                                <>
-                                  Tiết kiệm nhất với <strong className="text-[#d97724]">${sc.totalCost.toFixed(2)}</strong>{' '}
-                                  (giảm <strong className="text-[#1e6f50]">${Math.max(0, scenarios[0].totalCost - sc.totalCost).toFixed(2)}</strong> so với Option A).
-                                </>
-                              )}
-                              {sc.key === 'C' && (
-                                <>
-                                  Trải nghiệm vị giác nổi bật (<strong className="text-[#1d6a8a]">{sc.avgRating}/5.0</strong>) trên {sc.uniqueCategories} nhóm món và {sc.uniqueCuisines} phong cách ẩm thực.
-                                </>
-                              )}
-                              {sc.key === 'D' && (
-                                <>
-                                  Combo bán chạy nhất nhà hàng, tập hợp các món có lượng gọi cao nhất ({sc.items.reduce((s, d) => s + d.units_sold, 0).toLocaleString()} tổng lượt gọi).
-                                </>
-                              )}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                /* TAB 2: Technical TOPSIS Ranking Table */
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs border-collapse tabular-nums">
-                    <thead>
-                      <tr className="bg-[#f4f8f5] border-b border-[#dce7df] text-[#6b8075]">
-                        <th className="py-2.5 px-3 text-left">Hạng</th>
-                        <th className="py-2.5 px-3 text-left">Tên món</th>
-                        <th className="py-2.5 px-3 text-left">Loại</th>
-                        <th className="py-2.5 px-3 text-left">Ẩm thực</th>
-                        <th className="py-2.5 px-3 text-right">Giá</th>
-                        <th className="py-2.5 px-3 text-right">Lượt gọi</th>
-                        <th className="py-2.5 px-3 text-right">Calo</th>
-                        <th className="py-2.5 px-3 text-right">Chờ</th>
-                        <th className="py-2.5 px-3 text-right">Rating</th>
-                        <th className="py-2.5 px-3 text-right">TOPSIS / Lý do loại</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#edf4ef]">
-                      {scoredDishes.map((d, idx) => (
-                        <tr key={d.id} className="hover:bg-[#f4f8f5]">
-                          <td className="py-2 px-3 font-mono text-[#6b8075]">#{idx + 1}</td>
-                          <td className="py-2 px-3 font-semibold text-[#13241c]">{d.dish_name}</td>
-                          <td className="py-2 px-3 text-[#475c51]">{d.category}</td>
-                          <td className="py-2 px-3 text-[#475c51]">{d.cuisine_type}</td>
-                          <td className="py-2 px-3 text-right font-mono text-[#13241c]">${d.selling_price.toFixed(2)}</td>
-                          <td className="py-2 px-3 text-right font-mono text-[#7c3a6b]">{d.units_sold}</td>
-                          <td className="py-2 px-3 text-right font-mono text-[#475c51]">{d.calories}</td>
-                          <td className="py-2 px-3 text-right font-mono text-[#475c51]">{d.prep_time_min}p</td>
-                          <td className="py-2 px-3 text-right font-mono text-[#d97724] font-semibold">{d.customer_rating}</td>
-                          <td className="py-2 px-3 text-right font-mono font-bold text-[#1e6f50]">
-                            {d.topsisScore}
-                          </td>
-                        </tr>
-                      ))}
-                      {excluded.map((d) => (
-                        <tr key={d.id} className="bg-[#fdf6f0] text-[#7a6b5f]">
-                          <td className="py-2 px-3 font-mono">--</td>
-                          <td className="py-2 px-3 font-medium line-through">{d.dish_name}</td>
-                          <td className="py-2 px-3">{d.category}</td>
-                          <td className="py-2 px-3">{d.cuisine_type}</td>
-                          <td className="py-2 px-3 text-right font-mono">${d.selling_price.toFixed(2)}</td>
-                          <td className="py-2 px-3 text-right font-mono">{d.units_sold}</td>
-                          <td className="py-2 px-3 text-right font-mono">{d.calories}</td>
-                          <td className="py-2 px-3 text-right font-mono">{d.prep_time_min}p</td>
-                          <td className="py-2 px-3 text-right font-mono">{d.customer_rating}</td>
-                          <td className="py-2 px-3 text-right text-[#c2410c] font-medium">
-                            {d.excludeReasons.join('; ')}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          </>
-        )}
+                  )}
+                </section>
+              </>
+            )}
+          </div>
+        </div>
       </main>
 
       {/* Modals */}
@@ -1004,9 +908,9 @@ export default function App() {
       />
 
       <ScenarioDetailModal
-        scenario={activeDetailScenario}
+        scenario={activeDetailCombo}
         config={config}
-        onClose={() => setDetailScenarioKey(null)}
+        onClose={() => setDetailComboId(null)}
       />
     </div>
   );

@@ -7,36 +7,32 @@ const AXES = [
   { key: 'diversity', label: 'Tính đa dạng', angleDeg: 180 },
 ];
 
-export const OPTION_STYLES = {
-  A: {
+export const PALETTE_SLOTS = [
+  {
     stroke: '#1e6f50',
     fill: 'rgba(30, 111, 80, 0.14)',
     fillActive: 'rgba(30, 111, 80, 0.28)',
     badgeBg: '#e6f4ed',
-    shortLabel: 'Option A · Cân bằng',
   },
-  B: {
+  {
     stroke: '#d97724',
     fill: 'rgba(217, 119, 36, 0.13)',
     fillActive: 'rgba(217, 119, 36, 0.26)',
     badgeBg: '#fdf1e6',
-    shortLabel: 'Option B · Tiết kiệm',
   },
-  C: {
+  {
     stroke: '#1d6a8a',
     fill: 'rgba(29, 106, 138, 0.13)',
     fillActive: 'rgba(29, 106, 138, 0.26)',
     badgeBg: '#e6f2f7',
-    shortLabel: 'Option C · Trải nghiệm',
   },
-  D: {
+  {
     stroke: '#7c3a6b',
     fill: 'rgba(124, 58, 107, 0.13)',
     fillActive: 'rgba(124, 58, 107, 0.26)',
     badgeBg: '#f5ecf3',
-    shortLabel: 'Option D · Best-seller',
   },
-};
+];
 
 function polarToCartesian(cx, cy, radius, angleDeg) {
   const rad = (angleDeg * Math.PI) / 180;
@@ -46,38 +42,39 @@ function polarToCartesian(cx, cy, radius, angleDeg) {
   };
 }
 
-export default function RadarChart({ scenarios, selectedKey, onSelectKey }) {
-  const [hoveredKey, setHoveredKey] = useState(null);
+export default function RadarChart({ combos }) {
+  const [hoveredId, setHoveredId] = useState(null);
 
-  const size = 340;
+  const size = 320;
   const cx = size / 2;
   const cy = size / 2;
-  const maxRadius = 110;
+  const maxRadius = 100;
   const levels = [20, 40, 60, 80, 100];
 
-  if (!scenarios || scenarios.length === 0) {
-    return null;
+  if (!combos || combos.length === 0) {
+    return (
+      <div className="py-8 text-center text-xs text-[#6b8075]">
+        Tích chọn 1–4 combo trong danh sách xếp hạng ở trên để so sánh trên Biểu đồ Radar.
+      </div>
+    );
   }
-
-  const activeFocus = hoveredKey || selectedKey;
 
   return (
     <div className="flex flex-col items-center">
-      {/* Interactive Legend Pills */}
-      <div className="w-full flex flex-wrap items-center justify-center gap-2 mb-3">
-        {scenarios.map((sc) => {
-          const st = OPTION_STYLES[sc.key];
-          const isFocused = activeFocus === sc.key;
-          const isDimmed = activeFocus && !isFocused;
+      {/* Legend Pills */}
+      <div className="w-full flex flex-wrap items-center justify-center gap-2 mb-2">
+        {combos.map((cb, idx) => {
+          const st = PALETTE_SLOTS[idx % PALETTE_SLOTS.length];
+          const isFocused = hoveredId === cb.comboId;
+          const isDimmed = hoveredId && !isFocused;
           return (
             <button
-              key={sc.key}
+              key={cb.comboId}
               type="button"
-              onMouseEnter={() => setHoveredKey(sc.key)}
-              onMouseLeave={() => setHoveredKey(null)}
-              onClick={() => onSelectKey && onSelectKey(selectedKey === sc.key ? null : sc.key)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer ${
-                isDimmed ? 'opacity-45' : 'opacity-100'
+              onMouseEnter={() => setHoveredId(cb.comboId)}
+              onMouseLeave={() => setHoveredId(null)}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-opacity cursor-pointer ${
+                isDimmed ? 'opacity-40' : 'opacity-100'
               }`}
               style={{
                 borderColor: isFocused ? st.stroke : '#dce7df',
@@ -86,23 +83,24 @@ export default function RadarChart({ scenarios, selectedKey, onSelectKey }) {
               }}
             >
               <span
-                className="w-2.5 h-2.5 rounded-full inline-block"
+                className="w-2 h-2 rounded-full inline-block"
                 style={{ backgroundColor: st.stroke }}
               />
-              <span>{st.shortLabel}</span>
+              <span>
+                #{cb.comboRank} (${cb.totalCost.toFixed(2)})
+              </span>
             </button>
           );
         })}
       </div>
 
-      {/* Crisp Botanical Light Radar SVG */}
+      {/* SVG Radar */}
       <svg
         viewBox={`0 0 ${size} ${size}`}
-        className="w-full max-w-[350px] h-auto overflow-visible"
+        className="w-full max-w-[320px] h-auto overflow-visible"
         role="img"
-        aria-label="Biểu đồ Radar so sánh 3 kịch bản thực đơn"
+        aria-label="Biểu đồ Radar so sánh các combo đã chọn"
       >
-        {/* Concentric rings */}
         {levels.map((lvl) => {
           const r = (lvl / 100) * maxRadius;
           const pts = AXES.map((ax) => {
@@ -115,13 +113,13 @@ export default function RadarChart({ scenarios, selectedKey, onSelectKey }) {
                 points={pts}
                 fill={lvl === 100 ? '#f8fbf9' : 'none'}
                 stroke={lvl === 100 ? '#c4d7ca' : '#dce7df'}
-                strokeWidth={lvl === 100 ? '1.2' : '0.9'}
+                strokeWidth={lvl === 100 ? '1.1' : '0.85'}
                 strokeDasharray={lvl === 100 ? undefined : '3,3'}
               />
               <text
-                x={cx + 5}
-                y={cy - r + 10}
-                fontSize="9"
+                x={cx + 4}
+                y={cy - r + 9}
+                fontSize="8.5"
                 fill="#6b8075"
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -131,29 +129,21 @@ export default function RadarChart({ scenarios, selectedKey, onSelectKey }) {
           );
         })}
 
-        {/* Axis spokes and labels */}
         {AXES.map((ax) => {
           const end = polarToCartesian(cx, cy, maxRadius, ax.angleDeg);
-          const labelPos = polarToCartesian(cx, cy, maxRadius + 24, ax.angleDeg);
+          const labelPos = polarToCartesian(cx, cy, maxRadius + 22, ax.angleDeg);
           let textAnchor = 'middle';
           if (ax.angleDeg === 0) textAnchor = 'start';
           if (ax.angleDeg === 180) textAnchor = 'end';
 
           return (
             <g key={ax.key}>
-              <line
-                x1={cx}
-                y1={cy}
-                x2={end.x}
-                y2={end.y}
-                stroke="#cfe0d4"
-                strokeWidth="1"
-              />
+              <line x1={cx} y1={cy} x2={end.x} y2={end.y} stroke="#cfe0d4" strokeWidth="1" />
               <text
                 x={labelPos.x}
                 y={labelPos.y + 4}
                 textAnchor={textAnchor}
-                fontSize="11.5"
+                fontSize="11"
                 fontWeight="600"
                 fill="#13241c"
               >
@@ -163,14 +153,13 @@ export default function RadarChart({ scenarios, selectedKey, onSelectKey }) {
           );
         })}
 
-        {/* Scenario polygons */}
-        {scenarios.map((sc) => {
-          const st = OPTION_STYLES[sc.key];
-          const isFocused = activeFocus === sc.key;
-          const isDimmed = activeFocus && !isFocused;
+        {combos.map((cb, idx) => {
+          const st = PALETTE_SLOTS[idx % PALETTE_SLOTS.length];
+          const isFocused = hoveredId === cb.comboId;
+          const isDimmed = hoveredId && !isFocused;
 
           const points = AXES.map((ax) => {
-            const val = sc.radar[ax.key] || 0;
+            const val = cb.radar[ax.key] || 0;
             const r = (val / 100) * maxRadius;
             return polarToCartesian(cx, cy, r, ax.angleDeg);
           });
@@ -179,41 +168,40 @@ export default function RadarChart({ scenarios, selectedKey, onSelectKey }) {
 
           return (
             <g
-              key={sc.key}
-              className="radar-polygon cursor-pointer"
-              style={{ opacity: isDimmed ? 0.2 : 1 }}
-              onMouseEnter={() => setHoveredKey(sc.key)}
-              onMouseLeave={() => setHoveredKey(null)}
-              onClick={() => onSelectKey && onSelectKey(selectedKey === sc.key ? null : sc.key)}
+              key={cb.comboId}
+              className="radar-polygon"
+              style={{ opacity: isDimmed ? 0.18 : 1 }}
+              onMouseEnter={() => setHoveredId(cb.comboId)}
+              onMouseLeave={() => setHoveredId(null)}
             >
               <polygon
                 points={polyString}
                 fill={isFocused ? st.fillActive : st.fill}
                 stroke={st.stroke}
-                strokeWidth={isFocused ? '2.5' : '1.9'}
+                strokeWidth={isFocused ? '2.4' : '1.8'}
                 strokeLinejoin="round"
               />
-              {points.map((p, idx) => (
-                <g key={AXES[idx].key}>
+              {points.map((p, aIdx) => (
+                <g key={AXES[aIdx].key}>
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r={isFocused ? 4.5 : 3.2}
+                    r={isFocused ? 4 : 3}
                     fill={st.stroke}
                     stroke="#ffffff"
-                    strokeWidth="1.5"
+                    strokeWidth="1.4"
                   />
                   {isFocused && (
                     <text
                       x={p.x}
-                      y={p.y - 9}
+                      y={p.y - 8}
                       textAnchor="middle"
-                      fontSize="10.5"
+                      fontSize="10"
                       fontWeight="700"
                       fontFamily="JetBrains Mono, monospace"
                       fill={st.stroke}
                     >
-                      {sc.radar[AXES[idx].key]}
+                      {cb.radar[AXES[aIdx].key]}
                     </text>
                   )}
                 </g>
@@ -223,19 +211,19 @@ export default function RadarChart({ scenarios, selectedKey, onSelectKey }) {
         })}
       </svg>
 
-      {/* Compact Numeric Matrix */}
-      <div className="w-full mt-4 overflow-x-auto">
-        <table className="w-full text-xs border-collapse tabular-nums">
+      {/* Numeric Radar Table */}
+      <div className="w-full mt-3 overflow-x-auto">
+        <table className="w-full text-[11px] border-collapse tabular-nums">
           <thead>
             <tr className="border-b border-[#dce7df] text-[#6b8075]">
               <th className="py-1.5 text-left font-medium">Trục đánh giá</th>
-              {scenarios.map((sc) => (
+              {combos.map((cb, idx) => (
                 <th
-                  key={sc.key}
+                  key={cb.comboId}
                   className="py-1.5 text-right font-semibold"
-                  style={{ color: OPTION_STYLES[sc.key].stroke }}
+                  style={{ color: PALETTE_SLOTS[idx % PALETTE_SLOTS.length].stroke }}
                 >
-                  Option {sc.key}
+                  Combo #{cb.comboRank}
                 </th>
               ))}
             </tr>
@@ -243,15 +231,10 @@ export default function RadarChart({ scenarios, selectedKey, onSelectKey }) {
           <tbody>
             {AXES.map((ax) => (
               <tr key={ax.key} className="border-b border-[#edf4ef]">
-                <td className="py-1.5 text-[#475c51] font-medium">{ax.label}</td>
-                {scenarios.map((sc) => (
-                  <td
-                    key={sc.key}
-                    className={`py-1.5 text-right font-mono ${
-                      activeFocus === sc.key ? 'text-[#13241c] font-bold' : 'text-[#475c51]'
-                    }`}
-                  >
-                    {sc.radar[ax.key]}
+                <td className="py-1 text-[#475c51]">{ax.label}</td>
+                {combos.map((cb) => (
+                  <td key={cb.comboId} className="py-1 text-right font-mono text-[#13241c]">
+                    {cb.radar[ax.key]}
                   </td>
                 ))}
               </tr>
