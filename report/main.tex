@@ -150,8 +150,8 @@
     \begin{tabular}{lll}
         \textbf{Họ và tên} & \textbf{Mã số sinh viên} & \textbf{Vai trò / Phân công} \\
         \midrule
-        Phạm Duy Anh & [MSSV 1] & [Nhiệm vụ 1] \\
-        Bùi Thị Hoàng Lan & [MSSV 2] & [Nhiệm vụ 2] \\
+        Phạm Duy Anh & [MSSV 1] & Thu thập dữ liệu \& Thiết kế thuật toán \\
+        Bùi Thị Hoàng Lan & [MSSV 2] & Thiết kế ứng dụng \& Trực quan \\
         \bottomrule
     \end{tabular}\par
     
@@ -219,12 +219,12 @@ Trong ngành dịch vụ ẩm thực và nhà hàng (F\&B) hiện đại, thực
 
 Trên thực tế, quá trình chọn món ăn của thực khách tại một nhà hàng chịu tác động đồng thời của nhiều yếu tố và ràng buộc thường mâu thuẫn lẫn nhau:
 \begin{itemize}
-    \item \textbf{Ràng buộc về sở thích và chế độ ăn uống:} Thực khách ngày càng quan tâm đến các chất gây dị ứng thực phẩm phổ biến (như sữa, gluten, hải sản, đậu phộng, trứng, đậu nành) cũng như có các sở thích về món ăn hay các chế độ ăn chuyên biệt (ăn chay, thuần chay, ăn kiêng giảm calo, kiêng nguyên liệu không thích hoặc không ăn cay). Việc xem thủ công từng món và từng thành phần từng món trên thực đơn truyền thống rất mất thời gian và gây mệt mỏi cho thực khách.
+    \item \textbf{Ràng buộc về sở thích và chế độ ăn uống:} Thực khách ngày càng quan tâm đến các chất gây dị ứng thực phẩm phổ biến (như sữa, gluten, hải sản, đậu phộng, trứng, đậu nành) cũng như có các sở thích về món ăn hay các chế độ ăn chuyên biệt (ăn chay, thuần chay, ăn kiêng giảm calo,...). Việc xem thủ công từng món và từng thành phần từng món trên thực đơn truyền thống rất mất thời gian và gây mệt mỏi cho thực khách.
     \item \textbf{Ràng buộc mềm về bối cảnh bữa ăn:} Mỗi lần thực khách dùng bữa lại có một hoàn cảnh khác nhau, có thể là về số lượng người tham gia, mức ngân sách tối đa của lần đi ăn đó, thời gian có thể chờ được (nếu thực khách thiếu kiên nhẫn), hay các loại bữa ăn (sáng, trưa, tối hay ăn nhẹ). Ngoài ra, trạng thái còn hàng hoặc tạm hết hàng tại bếp cũng thay đổi theo thời điểm.
     \item \textbf{Xung đột giữa các mục tiêu ưu tiên:} Một lựa chọn món ăn rẻ tiền có thể không đảm bảo đủ mức độ no và cân bằng dinh dưỡng; ngược lại, những món ăn có đánh giá cao hoặc khẩu vị đặc sắc thường có giá thành lớn hoặc thời gian chế biến lâu. Người dùng khó có thể tự cân đối đồng thời cả giá cả, dinh dưỡng, chất lượng và sự đa dạng vì thiếu thông tin.
 \end{itemize}
 
-Hiện nay, phần lớn các nhà hàng mới chỉ dừng lại ở việc cung cấp thực đơn giấy hoặc thực đơn điện tử (QR menu) mang tính liệt kê tĩnh, thiếu công cụ lọc thông minh và chưa có khả năng gợi ý tổ hợp bữa ăn theo nhu cầu cụ thể của từng bàn. Do đó, việc xây dựng một \textbf{Hệ hỗ trợ ra quyết định (DSS)} chuyên biệt cho bài toán lựa chọn thực đơn nhà hàng là hết sức cần thiết \cite{power2002decision}. Hệ thống cho phép kết hợp cơ chế lọc loại trừ theo ràng buộc cứng với các thuật toán ra quyết định đa tiêu chí (MCDM) như TOPSIS \cite{hwang1981multiple}, giúp thực khách nhanh chóng so sánh các kịch bản thực đơn tối ưu (cân bằng, tiết kiệm, trải nghiệm ẩm thực hay món bán chạy) một cách trực quan, minh bạch và chính xác.
+Hiện nay, phần lớn các nhà hàng mới chỉ dừng lại ở việc cung cấp thực đơn giấy hoặc thực đơn điện tử (QR menu) mang tính liệt kê tĩnh, thiếu công cụ lọc thông minh và chưa có khả năng gợi ý tổ hợp bữa ăn theo nhu cầu cụ thể của từng bàn. Do đó, việc xây dựng một \textbf{Hệ hỗ trợ ra quyết định (DSS)} chuyên biệt cho bài toán lựa chọn thực đơn nhà hàng là hết sức cần thiết. Hệ thống cho phép kết hợp cơ chế lọc loại trừ theo ràng buộc cứng với các thuật toán ra quyết định đa tiêu chí (MCDM) như TOPSIS \cite{hwang1981multiple}, giúp thực khách nhanh chóng so sánh các kịch bản thực đơn tối ưu (cân bằng, tiết kiệm, trải nghiệm ẩm thực hay món bán chạy) một cách trực quan, minh bạch và chính xác.
 
 \subsection{Mục Tiêu và Phạm Vi}
 \subsubsection{Mục tiêu đề tài}
@@ -232,14 +232,14 @@ Mục tiêu trọng tâm của đề tài là nghiên cứu, thiết kế và x�
 \begin{enumerate}
     \item \textbf{Đảm bảo an toàn và khả thi tuyệt đối:} Áp dụng tầng lọc cứng (phương án HỘI) để loại bỏ tức thì các món tạm hết hàng, món chứa chất gây dị ứng của khách, món vi phạm chế độ ăn (chay/thuần chay) và món có thời gian chế biến vượt quá giới hạn chờ.
     \item \textbf{Chuẩn hóa và định lượng mức độ phù hợp:} Xây dựng bảng thông tin quyết định $39 \times 7$ đối chiếu trực tiếp thuộc tính món ăn với hồ sơ thực khách để tính điểm phù hợp $r_{ij} \in [0, 1]$ trên từng tiêu chí (giá cả, thời gian chờ, cân bằng calo, khẩu vị, đánh giá, độ phổ biến và khẩu phần).
-    \item \textbf{Xếp hạng tổ hợp thực đơn (Two-Stage TOPSIS):} Khắc phục nhược điểm của việc chỉ xếp hạng món lẻ bằng cách sinh tập các combo bữa ăn khả thi thỏa mãn tổng ngân sách và tổng khẩu phần, sau đó chạy TOPSIS Tầng 2 để trả về \textbf{bảng xếp hạng các combo} theo thứ tự giảm dần, giúp người dùng tự đối chiếu và lựa chọn.
+    \item \textbf{Xếp hạng tổ hợp thực đơn (Two-Stage TOPSIS):} Khắc phục nhược điểm của việc chỉ xếp hạng món lẻ bằng cách sinh tập các combo bữa ăn khả thi thỏa mãn tổng ngân sách và tổng khẩu phần, sau đó chạy TOPSIS lần 2 để trả về \textbf{bảng xếp hạng các combo} theo thứ tự giảm dần, giúp người dùng tự đối chiếu và lựa chọn.
     \item \textbf{Trực quan hóa đánh đổi đa chiều:} Cung cấp giao diện web tương tác cho phép kéo thanh trọng số, xem bảng ma trận quyết định hai tầng và đối chiếu các combo trên biểu đồ Radar 4 trục (\textit{Giá tiền, Cân bằng dinh dưỡng, Rating, Tính đa dạng}).
 \end{enumerate}
 
 \subsubsection{Phạm vi đề tài}
 \begin{itemize}
     \item \textbf{Đối tượng sử dụng:} Thực khách  lựa chọn món ăn tại một nhà hàng cụ thể với thực đơn cố định.
-    \item \textbf{Phạm vi dữ liệu:} Thực đơn chuẩn hóa gồm \textbf{39 món ăn} duy nhất thuộc 4 nhóm (\textit{Appetizer, Main Course, Dessert, Beverage}) và 7 nền ẩm thực, kết hợp cùng tập \textbf{20 hồ sơ khách hàng} và \textbf{30 phiên dùng bữa} mô phỏng các ngữ cảnh lần đi ăn khác nhau.
+    \item \textbf{Phạm vi dữ liệu:} Thực đơn chuẩn hóa gồm \textbf{39 món ăn} duy nhất thuộc 4 nhóm (\textit{Khai vị, Món chính, Tráng miệng, Nước}) và 7 nền ẩm thực, kết hợp cùng tập \textbf{20 hồ sơ khách hàng} và \textbf{30 phiên dùng bữa} mô phỏng các ngữ cảnh lần đi ăn khác nhau.
     \item \textbf{Giới hạn nghiệp vụ:} Hệ thống hỗ trợ ra quyết định trên thực đơn cố định tại thời điểm truy vấn (chưa kết nối trực tiếp với hệ thống POS/kho bếp theo thời gian thực).
 \end{itemize}
 
@@ -296,7 +296,7 @@ Với những tiêu chí mang tính an toàn hoặc giới hạn cứng (như d�
 \begin{itemize}
     \item \textbf{Thuộc tính lợi ích} (giá trị càng lớn càng tốt, ví dụ Rating, Lượt gọi): $r_{ij} = \frac{x_{ij} - x_j^{\min}}{x_j^{\max} - x_j^{\min}}$ hoặc $\frac{x_{ij}}{x_j^{\max}}$.
     \item \textbf{Thuộc tính giá} (giá trị càng nhỏ càng tốt, ví dụ Giá tiền, Thời gian chờ): chuyển đổi nghịch đảo tuyến tính hoặc tỷ lệ so với ngưỡng ngân sách/thời gian tối đa.
-    \item \textbf{Thuộc tính không đơn điệu} (tốt nhất tại một giá trị mục tiêu $x_0$, ví dụ Calo): sử dụng hàm phân bố Gauss $r_{ij} = \exp\!\left(-\frac{(x_{ij} - x_0)^2}{2\sigma^2}\right)$.
+    \item \textbf{Thuộc tính không đơn điệu} (tốt nhất tại một giá trị mục tiêu $x_0$, ví dụ Calo): sử dụng hàm phân phối Gauss $r_{ij} = \exp\!\left(-\frac{(x_{ij} - x_0)^2}{2\sigma^2}\right)$.
     \item \textbf{Thuộc tính định tính} (khớp nền ẩm thực, sở thích, nguyên liệu ghét): ánh xạ sang thang điểm số trong $[0, 1]$.
 \end{itemize}
 
@@ -319,9 +319,6 @@ Với những tiêu chí mang tính an toàn hoặc giới hạn cứng (như d�
 $$d_i = \sum_{j=1}^n r_{ij} \cdot w_j$$
 và đánh giá mức độ đồng thuận giữa hai bảng xếp hạng TOPSIS và WSM bằng hệ số tương quan hạng Spearman:
 $$\rho = 1 - \frac{6 \sum_{i=1}^n \left(\text{rank}_i^{\text{TOPSIS}} - \text{rank}_i^{\text{WSM}}\right)^2}{n(n^2 - 1)}$$
-
-\subsubsection{Vai trò của Phương pháp phân tích thứ bậc (AHP)}
-Phương pháp AHP của Saaty \cite{saaty1980analytic} phân rã bài toán thành cấu trúc phân cấp (\textit{Đích -- Tiêu chuẩn -- Phương án}) và dùng ma trận so sánh cặp thang 1--9 để suy ra trọng số, kiểm tra tính hợp lý qua tỷ số nhất quán $CR = \frac{CI}{RI} < 0.10$. Trong đề tài này, AHP được dùng để biện minh cơ sở thiết lập các bộ trọng số mặc định cho các nhóm chân dung thực khách, trong khi TOPSIS đảm nhận phần xếp hạng trực tiếp 39 món và hàng trăm tổ hợp combo nhằm đảm bảo tốc độ phản hồi thời gian thực.
 
 % ==============================================================================
 % CHƯƠNG 3
@@ -418,11 +415,11 @@ Bảng \ref{tab:sample_rows} minh họa một số bản ghi thực tế của t
 \end{table}
 
 \subsection{Thiết Kế Mô Hình Ra Quyết Định}
-Để giải quyết đồng thời bài toán đánh giá từng món ăn lẻ và bài toán lựa chọn tổ hợp bữa ăn phù hợp nhất cho nhóm $P$ người với ngân sách $B_{\text{tổng}}$, nhóm thiết kế mô hình \textbf{TOPSIS Lai Hai Tầng (Two-Stage Hybrid TOPSIS)} gồm 3 giai đoạn nối tiếp:
+Để giải quyết đồng thời bài toán đánh giá từng món ăn lẻ và bài toán lựa chọn tổ hợp bữa ăn phù hợp nhất cho nhóm $P$ người với ngân sách $B_{\text{tổng}}$, nhóm thiết kế mô hình \textbf{TOPSIS Hai Tầng} gồm 3 giai đoạn nối tiếp:
 
-\subsubsection{Giai đoạn 1: Lọc cứng HỘI và Chấm điểm món lẻ ($39 \times 7$)}
+\paragraph{Giai đoạn 1: Lọc cứng HỘI và Chấm điểm món lẻ ($39 \times 7$)}
 \begin{enumerate}
-    \item \textbf{Tầng lọc cứng (HỘI / Loại bỏ dần):} Loại bỏ ngay các món có \texttt{is\_available = False}, món có \texttt{allergens} giao với danh sách dị ứng của khách, món vi phạm chế độ ăn (\textit{Vegan/Veg}), hoặc có \texttt{prep\_time\_min} $> T_{\max}$.
+    \item \textbf{Tầng lọc cứng (HỘI / Loại bỏ dần):} Loại bỏ ngay các món có \texttt{is\_available = False}, món có \texttt{allergens} giao với danh sách dị ứng của khách, hoặc món lệch với chế độ ăn của thực khách (\textit{Vegan/Veg}).
     \item \textbf{Thiết lập 7 tiêu chí độ phù hợp $G_1 \dots G_7 \in [0, 1]$:}
     Đặt ngân sách trung bình mỗi người $B_{\text{người}} = B_{\text{tổng}} / P$, giá chia đầu người $\tilde{p}_i = \texttt{selling\_price}_i / \texttt{serving\_size}_i$, và mức calo mỗi người $c_i = \texttt{calories}_i / \texttt{serving\_size}_i$:
     \begin{itemize}
@@ -437,10 +434,10 @@ Bảng \ref{tab:sample_rows} minh họa một số bản ghi thực tế của t
     \item \textbf{TOPSIS Tầng 1:} Tính điểm $C_i^* \in [0, 1]$ cho các món hợp lệ và chọn Top-$K$ món dẫn đầu mỗi nhóm (\textit{Main}: 6, \textit{Appetizer}: 4, \textit{Beverage}: 4, \textit{Dessert}: 3) làm đầu vào cho Giai đoạn 2.
 \end{enumerate}
 
-\subsubsection{Giai đoạn 2: Sinh tập Combo khả thi ($\mathcal{S}$)}
+\paragraph{Giai đoạn 2: Sinh tập Combo khả thi ($\mathcal{S}$)}
 Từ 4 nhóm ứng viên của Giai đoạn 1, thuật toán duyệt ghép chéo có cắt tỉa nhánh (\textit{pruning}) để tạo các tổ hợp $S_k$ thỏa mãn đồng thời: (i) không trùng món; (ii) tổng khẩu phần món chính $\sum \texttt{serving\_size} \ge P$ đảm bảo đủ suất cho cả bàn; (iii) tổng chi phí $\sum \texttt{selling\_price} \le B_{\text{tổng}}$; và (iv) tuân thủ cấu trúc bữa ăn hợp lý (món chính kèm 0--1 khai vị, 0--1 đồ uống, 0--1 tráng miệng).
 
-\subsubsection{Giai đoạn 3: Chấm điểm và Xếp hạng Combo (TOPSIS Tầng 2)}
+\paragraph{Giai đoạn 3: Chấm điểm và Xếp hạng Combo (TOPSIS Tầng 2)}
 Mỗi tổ hợp khả thi $S_k \in \mathcal{S}$ được đánh giá trên 5 tiêu chí cấp bữa ăn:
 \begin{itemize}
     \item $K_1$ (\textit{Hiệu quả chi phí}): $r_{k1}^{\text{combo}} = 1 - 0.5 \cdot \frac{\text{TotalPrice}_k}{B_{\text{tổng}}}$.
@@ -452,7 +449,7 @@ Mỗi tổ hợp khả thi $S_k \in \mathcal{S}$ được đánh giá trên 5 ti
 Cuối cùng, áp dụng TOPSIS trên ma trận $M \times 5$ để xuất ra \textbf{danh sách xếp hạng các Combo} (\texttt{Combo \#1, \#2, ..., \#M}) theo thứ tự giảm dần của $C_k^{*\text{combo}}$.
 
 \subsubsection{Thiết kế các bộ trọng số mặc định và Ánh xạ 2 tầng}
-Các bộ trọng số được thiết kế tuân theo 3 nguyên tắc: chuẩn hóa $\sum w_j = 1$; giữ mức sàn tối thiểu $\ge 5\%$ để tránh triệt tiêu tiêu chí nền; và đẩy trọng số chi phối lên $30\% - 40\%$ ở các chế độ chuyên biệt (Bảng \ref{tab:weight_presets}). Cách phân bổ này tương đương với ma trận so sánh cặp AHP có tỷ số nhất quán $CR = 0.00 < 0.10$. Trọng số Tầng 2 được suy dẫn tự động từ Tầng 1: $\tilde{w}_1^c = w_1$, $\tilde{w}_2^c = w_3$, $\tilde{w}_3^c = w_4 + w_5 + 0.5w_2$, $\tilde{w}_4^c = w_7 + 0.5w_2 + 0.08$, $\tilde{w}_5^c = w_6$ rồi chuẩn hóa về tổng $100\%$.
+Các bộ trọng số được thiết kế tuân theo 3 nguyên tắc: chuẩn hóa $\sum w_j = 1$; giữ mức sàn tối thiểu $\ge 5\%$ để tránh triệt tiêu tiêu chí nền; và đẩy trọng số chính lên $30\% - 40\%$ ở các mục tiêu khác nhau (Bảng \ref{tab:weight_presets}). Trọng số Tầng 2 được suy dẫn tự động từ Tầng 1: $\tilde{w}_1^c = w_1$, $\tilde{w}_2^c = w_3$, $\tilde{w}_3^c = w_4 + w_5 + 0.5w_2$, $\tilde{w}_4^c = w_7 + 0.5w_2 + 0.08$, $\tilde{w}_5^c = w_6$ rồi chuẩn hóa về tổng $100\%$.
 
 \begin{table}[!htbp]
 \centering
