@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 
 const AXES = [
-  { key: 'cost', label: 'Giá tiền', angleDeg: -90 },
-  { key: 'nutrition', label: 'Cân bằng dinh dưỡng', angleDeg: 0 },
-  { key: 'rating', label: 'Rating', angleDeg: 90 },
-  { key: 'diversity', label: 'Tính đa dạng', angleDeg: 180 },
+  { key: 'cost', label: 'K1 Giá tiền', angleDeg: -90 },
+  { key: 'nutrition', label: 'K2 Calo', angleDeg: -18 },
+  { key: 'quality', label: 'K3 Chất lượng', angleDeg: 54 },
+  { key: 'diversity', label: 'K4 Đa dạng', angleDeg: 126 },
+  { key: 'popular', label: 'K5 Phổ biến', angleDeg: 198 },
 ];
 
 export const PALETTE_SLOTS = [
@@ -131,10 +132,10 @@ export default function RadarChart({ combos }) {
 
         {AXES.map((ax) => {
           const end = polarToCartesian(cx, cy, maxRadius, ax.angleDeg);
-          const labelPos = polarToCartesian(cx, cy, maxRadius + 22, ax.angleDeg);
+          const labelPos = polarToCartesian(cx, cy, maxRadius + 20, ax.angleDeg);
           let textAnchor = 'middle';
-          if (ax.angleDeg === 0) textAnchor = 'start';
-          if (ax.angleDeg === 180) textAnchor = 'end';
+          if (Math.cos((ax.angleDeg * Math.PI) / 180) > 0.25) textAnchor = 'start';
+          if (Math.cos((ax.angleDeg * Math.PI) / 180) < -0.25) textAnchor = 'end';
 
           return (
             <g key={ax.key}>
@@ -143,7 +144,7 @@ export default function RadarChart({ combos }) {
                 x={labelPos.x}
                 y={labelPos.y + 4}
                 textAnchor={textAnchor}
-                fontSize="11"
+                fontSize="10.5"
                 fontWeight="600"
                 fill="#13241c"
               >

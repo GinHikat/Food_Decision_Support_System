@@ -52,6 +52,7 @@ export const CRITERIA_META = [
     shortLabel: 'G1 Giá',
     name: 'Phù hợp Giá tiền',
     type: 'Giá (Slide 81)',
+    color: '#1e6f50',
     formula: 'p_i ≤ B: 1 - 0.5(p_i/B); p_i > B: 0.5(B/p_i) với B = Budget/Người',
   },
   {
@@ -61,6 +62,7 @@ export const CRITERIA_META = [
     shortLabel: 'G2 Chờ',
     name: 'Thời gian chờ',
     type: 'Giá (Slide 81)',
+    color: '#1d6a8a',
     formula: 'max(0, 1 - prep_time / max_wait_time)',
   },
   {
@@ -70,6 +72,7 @@ export const CRITERIA_META = [
     shortLabel: 'G3 Calo',
     name: 'Cân bằng Calo',
     type: 'Không đơn điệu (Slide 82)',
+    color: '#2e8b57',
     formula: 'exp(-(kcal_per_person - x_0)² / (2σ²)), σ = 220 kcal',
   },
   {
@@ -79,6 +82,7 @@ export const CRITERIA_META = [
     shortLabel: 'G4 Gu',
     name: 'Khẩu vị & Ẩm thực',
     type: 'Định tính (Slide 82)',
+    color: '#d97724',
     formula: '0.50 + 0.35(Hợp ẩm thực) + 0.15(Hợp gu) - 0.40(Chứa món ghét)',
   },
   {
@@ -88,6 +92,7 @@ export const CRITERIA_META = [
     shortLabel: 'G5 Sao',
     name: 'Đánh giá (Rating)',
     type: 'Lợi ích (Slide 81)',
+    color: '#b45309',
     formula: '(rating - 3.5) / (5.0 - 3.5)',
   },
   {
@@ -97,6 +102,7 @@ export const CRITERIA_META = [
     shortLabel: 'G6 Bán',
     name: 'Độ phổ biến (Best-seller)',
     type: 'Lợi ích (Slide 81)',
+    color: '#7c3a6b',
     formula: 'units_sold / max(units_sold)',
   },
   {
@@ -106,6 +112,7 @@ export const CRITERIA_META = [
     shortLabel: 'G7 Phần',
     name: 'Phù hợp Khẩu phần',
     type: 'Tỷ lệ khẩu phần',
+    color: '#475c51',
     formula: 'serving_size ≤ party_size ? 1.0 : party_size / serving_size',
   },
 ];
@@ -114,36 +121,46 @@ export const COMBO_CRITERIA_META = [
   {
     id: 'K1',
     key: 'c_price',
+    shortLabel: 'K1 Giá',
     name: 'Hiệu quả Chi phí',
     type: 'Giá (Slide 81)',
+    color: '#1e6f50',
     formula: '1 - 0.5 * (Σp_i / Budget_total)',
   },
   {
     id: 'K2',
     key: 'c_cal',
+    shortLabel: 'K2 Calo',
     name: 'Cân bằng Calo bữa ăn',
     type: 'Không đơn điệu (Slide 82)',
+    color: '#2e8b57',
     formula: 'exp(-(Σkcal_i/P - x_0)² / (2σ²))',
   },
   {
     id: 'K3',
     key: 'c_quality',
+    shortLabel: 'K3 Chất lượng',
     name: 'Chất lượng TB (Tầng 1)',
     type: 'Lợi ích (Slide 81)',
+    color: '#d97724',
     formula: 'mean(C_i* của các món trong combo)',
   },
   {
     id: 'K4',
     key: 'c_diversity',
+    shortLabel: 'K4 Đa dạng',
     name: 'Cấu trúc & Hợp gu ẩm thực',
     type: 'Lợi ích (Slide 81)',
+    color: '#1d6a8a',
     formula: '0.55*(|Cat|/4) + 0.45*(Tỷ lệ khớp favorite_cuisines hoặc |Cuisine|/|S|)',
   },
   {
     id: 'K5',
     key: 'c_popular',
+    shortLabel: 'K5 Phổ biến',
     name: 'Độ phổ biến (Best-seller)',
     type: 'Lợi ích (Slide 81)',
+    color: '#7c3a6b',
     formula: 'mean(r_i6 của các món trong combo)',
   },
 ];
@@ -179,6 +196,120 @@ export function normalizeWeights(weights) {
     out[c.key] = (Number(weights[c.weightKey]) || 0) / sum;
   }
   return out;
+}
+
+/**
+ * Convert arbitrary non-negative weight map into integer percentages summing to 100.
+ */
+export function distributeToHundred(rawMap, keys) {
+  const safeVals = keys.map((k) => Math.max(0, Number(rawMap[k]) || 0));
+  const total = safeVals.reduce((a, b) => a + b, 0);
+  if (total <= 0) {
+    const base = Math.floor(100 / keys.length);
+    const rem = 100 - base * keys.length;
+    const out = {};
+    keys.forEach((k, idx) => {
+      out[k] = base + (idx < rem ? 1 : 0);
+    });
+    return out;
+  }
+
+  const exact = safeVals.map((v) => (v / total) * 100);
+  const floored = exact.map((v) => Math.floor(v));
+  let remainder = 100 - floored.reduce((a, b) => a + b, 0);
+  const byFrac = exact
+    .map((v, idx) => ({ idx, frac: v - floored[idx] }))
+    .sort((a, b) => b.frac - a.frac);
+
+  for (let i = 0; i < remainder; i++) {
+    floored[byFrac[i % byFrac.length].idx] += 1;
+  }
+
+  const out = {};
+  keys.forEach((k, idx) => {
+    out[k] = floored[idx];
+  });
+  return out;
+}
+
+/**
+ * Adjust a single weight while keeping locked weights fixed and total sum = 100.
+ */
+export function adjustLockedWeights(currentWeights, changedKey, newValue, lockedKeys = []) {
+  const keys = CRITERIA_META.map((c) => c.weightKey);
+  const lockedSet = new Set(lockedKeys);
+  const unlockedOthers = keys.filter((k) => k !== changedKey && !lockedSet.has(k));
+
+  const lockedSum = keys
+    .filter((k) => k !== changedKey && lockedSet.has(k))
+    .reduce((acc, k) => acc + (Number(currentWeights[k]) || 0), 0);
+
+  const maxAllowed = Math.max(0, 100 - lockedSum);
+  const clampedNew = Math.max(0, Math.min(maxAllowed, Math.round(Number(newValue) || 0)));
+
+  if (unlockedOthers.length === 0) {
+    return { ...currentWeights, [changedKey]: maxAllowed };
+  }
+
+  const remainingBudget = Math.max(0, 100 - lockedSum - clampedNew);
+  const currentOtherSum = unlockedOthers.reduce(
+    (acc, k) => acc + Math.max(0, Number(currentWeights[k]) || 0),
+    0
+  );
+
+  const rawUnlocked = {};
+  if (currentOtherSum <= 0) {
+    unlockedOthers.forEach((k) => {
+      rawUnlocked[k] = 1;
+    });
+  } else {
+    unlockedOthers.forEach((k) => {
+      rawUnlocked[k] = Math.max(0, Number(currentWeights[k]) || 0);
+    });
+  }
+
+  // Scale unlockedOthers to sum to remainingBudget
+  const rawTotal = Object.values(rawUnlocked).reduce((a, b) => a + b, 0) || 1;
+  const exact = unlockedOthers.map((k) => (rawUnlocked[k] / rawTotal) * remainingBudget);
+  const floored = exact.map((v) => Math.floor(v));
+  let rem = remainingBudget - floored.reduce((a, b) => a + b, 0);
+  const byFrac = exact
+    .map((v, idx) => ({ idx, frac: v - floored[idx] }))
+    .sort((a, b) => b.frac - a.frac);
+  for (let i = 0; i < rem; i++) {
+    floored[byFrac[i % byFrac.length].idx] += 1;
+  }
+
+  const next = { ...currentWeights, [changedKey]: clampedNew };
+  unlockedOthers.forEach((k, idx) => {
+    next[k] = floored[idx];
+  });
+  return next;
+}
+
+/**
+ * Rank Order Centroid (ROC) weights from an ordered list of weightKeys (rank 1 -> rank n).
+ */
+export function calculateRocWeights(orderedWeightKeys) {
+  const n = orderedWeightKeys.length;
+  const raw = {};
+  orderedWeightKeys.forEach((key, idx) => {
+    const rank = idx + 1;
+    let sum = 0;
+    for (let j = rank; j <= n; j++) {
+      sum += 1 / j;
+    }
+    raw[key] = sum / n;
+  });
+  return distributeToHundred(raw, orderedWeightKeys);
+}
+
+/**
+ * Convert 1-5 Likert importance scores into normalized integer weights summing to 100.
+ */
+export function likertToWeights(likertMap) {
+  const keys = CRITERIA_META.map((c) => c.weightKey);
+  return distributeToHundred(likertMap, keys);
 }
 
 /**
@@ -335,6 +466,23 @@ export function evaluateDecisionMatrix(menu, config) {
   const valid = evaluated.filter((d) => d.isEligible);
   const excluded = evaluated.filter((d) => !d.isEligible);
 
+  const excludeReasonSummary = {
+    unavailable: 0,
+    waitTime: 0,
+    allergy: 0,
+    dietary: 0,
+    disliked: 0,
+  };
+  for (const d of excluded) {
+    for (const reason of d.excludeReasons) {
+      if (reason.startsWith('Hết hàng')) excludeReasonSummary.unavailable += 1;
+      else if (reason.startsWith('Chờ')) excludeReasonSummary.waitTime += 1;
+      else if (reason.startsWith('Dị ứng')) excludeReasonSummary.allergy += 1;
+      else if (reason === 'Không thuần chay' || reason === 'Món mặn') excludeReasonSummary.dietary += 1;
+      else if (reason.startsWith('Chứa:')) excludeReasonSummary.disliked += 1;
+    }
+  }
+
   const idealBest = {};
   const idealWorst = {};
 
@@ -384,6 +532,7 @@ export function evaluateDecisionMatrix(menu, config) {
     allRows: [...valid, ...excluded],
     valid,
     excluded,
+    excludeReasonSummary,
     normWeights: normW,
     idealBest,
     idealWorst,
@@ -398,7 +547,22 @@ export function evaluateDecisionMatrix(menu, config) {
  */
 export function generateAndRankCombos(matrixResult, config) {
   const { valid, normWeights, targetKcal } = matrixResult;
-  const comboWeights = deriveComboWeights(normWeights);
+  let comboWeights = deriveComboWeights(normWeights);
+
+  if (config.customComboWeights) {
+    const customSum = COMBO_CRITERIA_META.reduce(
+      (acc, c) => acc + Math.max(0, Number(config.customComboWeights[c.key]) || 0),
+      0
+    );
+    if (customSum > 0) {
+      const normalizedCustom = {};
+      for (const c of COMBO_CRITERIA_META) {
+        normalizedCustom[c.key] =
+          Math.max(0, Number(config.customComboWeights[c.key]) || 0) / customSum;
+      }
+      comboWeights = normalizedCustom;
+    }
+  }
 
   if (valid.length === 0) {
     return { combos: [], totalFeasible: 0, comboWeights, comboIdealBest: {}, comboIdealWorst: {} };
@@ -539,16 +703,23 @@ export function generateAndRankCombos(matrixResult, config) {
       v[c.key] = round4(r[c.key] * comboWeights[c.key]);
     }
 
-    // 4-axis Radar scores (0-100) directly from combo metrics
+    // 5-axis Radar scores (0-100) aligned with K1..K5 criteria
     const radar = {
       cost: Math.max(15, Math.min(100, Math.round(r.c_price * 100))),
-      nutrition: Math.max(20, Math.min(100, Math.round(r.c_cal * 90 + (uniqueCategories >= 2 ? 10 : 0)))),
-      rating: Math.max(20, Math.min(100, Math.round(((avgRating - 3.6) / 1.4) * 100))),
+      nutrition: Math.max(20, Math.min(100, Math.round(r.c_cal * 100))),
+      quality: Math.max(20, Math.min(100, Math.round(r.c_quality * 100))),
       diversity: Math.max(20, Math.min(100, Math.round(r.c_diversity * 100))),
+      popular: Math.max(15, Math.min(100, Math.round(r.c_popular * 100))),
     };
 
+    const comboSignature = items
+      .map((d) => d.id)
+      .sort((a, b) => a - b)
+      .join('-');
+
     return {
-      comboId: `CB${String(idx + 1).padStart(3, '0')}`,
+      comboId: comboSignature,
+      comboSignature,
       items,
       totalCost: Math.round(totalCost * 100) / 100,
       budgetUsedPct: Math.round((totalCost / B) * 100),
