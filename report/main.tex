@@ -478,24 +478,146 @@ Healthy \& Ăn kiêng & 10\% & 10\% & \textbf{40\%} & 15\% & 10\% & 5\% & 10\% \
 % ==============================================================================
 \section{Cài Đặt Thực Nghiệm và Đánh Giá Kết Quả}
 
-\subsection{Môi Trường và Công Cụ}
-Hệ thống nguyên mẫu được xây dựng và kiểm thử trên hai phân hệ:
-% \begin{itemize}
-%     \item \textbf{Phân hệ Xử lý Dữ liệu \& Kiểm thử (Python):} Sử dụng Python $\ge 3.10$, quản lý gói bằng \texttt{uv}, thư viện \texttt{pandas} (chuẩn hóa, tổng hợp và trích xuất tập dữ liệu JSON/CSV) và \texttt{pytest} (kiểm thử đơn vị cho mô-đun phân tích).
-%     \item \textbf{Phân hệ Giao diện Web Tương tác (Frontend):} Xây dựng bằng \textbf{React 18}, \textbf{Vite 6} và \textbf{Tailwind CSS v4}, sử dụng bộ biểu tượng \texttt{lucide-react} và thành phần biểu đồ Radar SVG tùy biến. Toàn bộ thuật toán lọc HỘI, tính bảng quyết định $39 \times 7$, sinh tổ hợp và xếp hạng TOPSIS 2 tầng chạy trực tiếp trên trình duyệt theo thời gian thực.
-% \end{itemize}
+\subsection{Dữ Liệu Thực Nghiệm}
+Hệ thống \textbf{Menu-DSS} sử dụng bộ dữ liệu đã qua tiền xử lý tại thư mục \texttt{data/processed/} và được đóng gói thành tệp JSON (\texttt{demo/src/data/dssData.json}) để nạp trực tiếp vào ứng dụng web. Toàn bộ dữ liệu đầu vào gồm hai khối chính:
 
-% \subsection{Giao Diện và Luồng Hoạt Động}
-% Giao diện ứng dụng \textbf{Menu-DSS} được tổ chức theo bố cục tối giản, chia đôi màn hình \textbf{50\% / 50\%} dưới một thanh điều khiển ngang:
-% \begin{enumerate}
-%     \item \textbf{Thanh điều khiển nhanh (Top Command Bar):} Thực khách có thể chọn nhanh một trong các tình huống mẫu (\textit{Cặp đôi ăn tối \$65, Trưa tiết kiệm \$15, Thuần chay Healthy \$12,...}), điều chỉnh số người, thanh ngân sách và chọn chế độ ưu tiên. Nút \textbf{``Mở menu nhà hàng''} cho phép tra cứu và tìm kiếm toàn bộ 39 món ăn; nút \textbf{``Trọng số \& Dị ứng''} mở bảng tùy chỉnh sâu 7 thanh trượt trọng số, chất gây dị ứng và 30 phiên mẫu.
-%     \item \textbf{Nửa màn hình trái (50\% — Bảng thông tin quyết định):} Cho phép chuyển đổi trực tiếp giữa \textbf{Tầng 1 (39 món $\times$ 7 tiêu chí $G_1$--$G_7$)} và \textbf{Tầng 2 (Các Combo khả thi $\times$ 5 tiêu chí $K_1$--$K_5$)}, hỗ trợ 3 chế độ hiển thị giá trị ($r_{ij}$, $v_{ij}$, và đối chứng TOPSIS/WSM) cùng thanh giải thích công thức khi di chuột vào từng cột.
-%     \item \textbf{Nửa màn hình phải (50\% — Bảng Xếp Hạng Combo \& Biểu đồ Radar):} Phía trên hiển thị danh sách xếp hạng các Combo khả thi (\texttt{\#1 $\to$ \#M}) theo điểm $C_k^{*\text{combo}}$, hỗ trợ sắp xếp lại nhanh theo tiêu chí phụ (\textit{Rẻ nhất, Rating, Best-seller}) và nhấn vào từng dòng để xem chi tiết từng món ăn trong mâm. Người dùng tích chọn tối đa 4 Combo bất kỳ để đối chiếu trực quan trên \textbf{Biểu đồ Radar 4 trục} (\textit{Giá tiền, Cân bằng dinh dưỡng, Rating, Tính đa dạng}) ở phía dưới.
-% \end{enumerate}
-% \textit{[Chèn ảnh chụp màn hình giao diện demo thực tế vào \texttt{report/images/} sau khi hoàn tất chạy thử nghiệm.]}
+\begin{enumerate}
+    \item \textbf{Dữ liệu thực đơn chuẩn hóa (\texttt{menu\_dss\_master.csv}):} Gồm \textbf{39 món ăn} duy nhất với \textbf{22 thuộc tính}, tổng hợp từ ba tập dữ liệu công khai trên Kaggle. Thực đơn được phân bổ cân đối qua 4 nhóm món: \textit{Main Course} (16 món, chiếm $41{,}0\%$), \textit{Appetizer} (9 món, $23{,}1\%$), \textit{Beverage} (7 món, $17{,}9\%$) và \textit{Dessert} (7 món, $17{,}9\%$), trải rộng trên 7 phong cách ẩm thực (\textit{Western, Italian, Southeast Asian, Indian, Chinese, Cafe, Asian}). Về trạng thái vận hành, có \textbf{35 món} đang sẵn sàng phục vụ (\texttt{is\_available = True}) và \textbf{4 món} mô phỏng trạng thái tạm hết hàng tại bếp (\texttt{is\_available = False}).
+    \item \textbf{Dữ liệu hồ sơ khách hàng và phiên dùng bữa (\texttt{customer\_sessions\_master.csv}):} Gồm \textbf{30 phiên thực nghiệm} (\texttt{S001}--\texttt{S030}) được nối từ 20 hồ sơ thực khách (\texttt{U001}--\texttt{U020}). Mỗi phiên mô tả đầy đủ ngữ cảnh đi ăn: số người ($1$--$6$), ngân sách tối đa ($\$10{,}0$--$\$220{,}0$), thời gian chờ tối đa ($10$--$30$ phút), loại bữa, chế độ ăn, danh sách dị ứng, nguyên liệu kiêng và nền ẩm thực yêu thích.
+\end{enumerate}
 
-% \subsection{Đánh Giá và Kiểm Thử}
-% \textit{[Phân tích kết quả đầu ra của hệ thống: kiểm tra tỷ số nhất quán ($CR$) đối với mô hình AHP, đánh giá các độ đo chính xác đối với mô hình ML, hoặc thực hiện phân tích độ nhạy (Sensitivity Analysis) khi trọng số tiêu chí thay đổi.]}
+Bảng \ref{tab:exp_data_stats} tổng hợp miền giá trị thống kê của các thuộc tính định lượng và định tính cốt lõi trong 39 món ăn được đưa vào tầng lọc cứng và ma trận quyết định.
+
+\begin{table}[!htbp]
+\centering
+\caption{Thống kê đặc trưng bộ dữ liệu thực đơn đầu vào (39 món)}
+\label{tab:exp_data_stats}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{@{}lllp{6.8cm}@{}}
+\toprule
+\textbf{Nhóm thuộc tính} & \textbf{Trường dữ liệu} & \textbf{Miền giá trị} & \textbf{Vai trò trong mô hình DSS} \\
+\midrule
+\multirow{4}{*}{Lọc cứng (HỘI)} & \texttt{is\_available} & True (35), False (4) & Loại tức thì các món tạm hết hàng \\
+ & \texttt{prep\_time\_min} & $2$--$25$ phút & Loại món vượt thời gian chờ $T_{\max}$; tính $G_2$ \\
+ & \texttt{allergens} & 8 nhóm dị ứng, None & Loại tuyệt đối món chứa chất gây dị ứng \\
+ & \texttt{food\_type} & Vegan, Veg, Non-Veg & Ràng buộc chế độ ăn và thưởng điểm $G_4$ \\
+\midrule
+\multirow{5}{*}{Chấm điểm ($G_1$--$G_7$)} & \texttt{selling\_price} & $\$2{,}43$--$\$53{,}48$ & Chuẩn hóa hiệu quả giá theo ngân sách ($G_1, K_1$) \\
+ & \texttt{calories} & $15$--$920$ kcal & Đánh giá cân bằng năng lượng Gauss ($G_3, K_2$) \\
+ & \texttt{customer\_rating} & $4{,}1$--$4{,}9$ sao & Tiêu chí lợi ích chất lượng đánh giá ($G_5$) \\
+ & \texttt{units\_sold} & $86$--$561$ lượt gọi & Đo độ phổ biến Best-seller ($G_6, K_5$) \\
+ & \texttt{serving\_size} & $1$--$2$ người/phần & Đánh giá độ vừa khẩu phần \& ghép tổ hợp ($G_7$) \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Thiết Kế Chương Trình, Điều Khiển và Tính Toán}
+\subsubsection{Kiến trúc mô-đun và công nghệ triển khai}
+Phân hệ giao diện web tương tác được triển khai trong thư mục \texttt{demo/} bằng \textbf{React 18}, \textbf{Vite 6}, \textbf{Tailwind CSS v4} và bộ biểu tượng \texttt{lucide-react}. Toàn bộ chuỗi tính toán của mô hình TOPSIS hai tầng chạy trực tiếp phía trình duyệt (client-side) với phản hồi tức thì khi người dùng thay đổi tham số. Cấu trúc mã nguồn được tách bạch thành các mô-đun chuyên trách:
+\begin{itemize}
+    \item \texttt{src/utils/dssEngine.js}: Đóng gói toàn bộ logic toán học của mô hình, gồm hàm \texttt{evaluateDecisionMatrix} (lọc HỘI, chuẩn hóa $r_{ij}$, tính ma trận trọng số $v_{ij}$, TOPSIS $C_i^*$, WSM $d_i$ và tương quan hạng Spearman $\rho$), \texttt{generateAndRankCombos} (cắt tỉa tổ hợp bữa ăn theo danh mục, ngân sách, khẩu phần và chấm điểm TOPSIS Tầng 2 $K_1$--$K_5$), cùng các hàm cân bằng trọng số \texttt{adjustLockedWeights} và \texttt{distributeToHundred}.
+    \item \texttt{src/App.jsx}: Quản lý trạng thái cấu hình \texttt{config}, tính toán reactive qua \texttt{useMemo}, theo dõi biến động thứ hạng ($\blacktriangle / \blacktriangledown$) giữa các lần thay đổi trọng số theo định danh ổn định \texttt{comboSignature}, và điều phối hai tab kết quả chính.
+    \item \texttt{src/components/WeightSelector.jsx}: Thành phần điều khiển trọng số tương tác, hiển thị thanh phân bổ tỷ trọng $100\%$, nút \textbf{Chia đều} và 7 thanh trượt trọng số ($G_1$--$G_7$).
+    \item \texttt{src/components/DecisionTable.jsx}: Hiển thị ma trận quyết định Tầng 1 ($39 \times 7$) và Tầng 2 ($M \times 5$) với 3 chế độ xem ($r_{ij}$, $v_{ij}$, $S^+/S^-$ đối chứng TOPSIS/WSM) cùng bộ lọc món đạt/loại.
+    \item \texttt{src/components/RadarChart.jsx}, \texttt{RestaurantMenuModal.jsx}, \texttt{ScenarioDetailModal.jsx}: Vẽ biểu đồ Radar SVG 5 trục đối chiếu tối đa 4 Combo và cung cấp hộp thoại tra cứu chi tiết thực đơn 39 món cũng như thành phần từng Combo.
+\end{itemize}
+
+\subsubsection{Cơ chế điều khiển (Control) và luồng tính toán trên giao diện}
+Giao diện ứng dụng được tổ chức theo luồng tuyến tính rõ ràng từ \textbf{Đầu vào \& Điều khiển} (cột trái) sang \textbf{Phễu lọc \& Kết quả đầu ra} (cột phải), minh họa tại Hình \ref{fig:ui_dataflow}:
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=0.6cm and 0.9cm,
+    block/.style={rectangle, rounded corners=4pt, draw=black!75, thick, text width=4.2cm, align=center, inner sep=6pt, fill=gray!5, font=\small},
+    arrow/.style={-{Stealth[scale=1.0]}, thick}
+]
+    \node[block] (ctrl) {\textbf{Cụm Điều Khiển (Trái)}\\Ngữ cảnh \& Ràng buộc (HỘI)\\7 Thanh trượt Trọng số ($G_1$--$G_7$)\\Nút Chia đều ($\sum w_j = 100\%$)};
+    \node[block, right=of ctrl] (eng) {\textbf{Động Cơ Tính Toán}\\(\texttt{dssEngine.js})\\Lọc HỘI $\to$ TOPSIS Tầng 1\\Sinh Combo $\to$ TOPSIS Tầng 2};
+    \node[block, right=of eng] (out) {\textbf{Hiển Thị Kết Quả (Phải)}\\Tab 1: Ma trận 2 Tầng\\Tab 2: Combo, Radar 5 trục\\\& Gợi ý theo Món lẻ};
+
+    \draw[arrow] (ctrl) -- (eng);
+    \draw[arrow] (eng) -- (out);
+    \draw[arrow] (out.south) -- ++(0,-0.45) -| (ctrl.south) node[midway, below, font=\footnotesize] {Thay đổi trọng số / bộ lọc tức thì (What-if Analysis)};
+\end{tikzpicture}
+\caption{Luồng điều khiển, tính toán và hiển thị trên giao diện web Menu-DSS}
+\label{fig:ui_dataflow}
+\end{figure}
+
+Cụ thể, hai cụm điều khiển ở cột trái bao gồm:
+\begin{enumerate}
+    \item \textbf{Ngữ cảnh \& Ràng buộc cứng (HỘI):} Cho phép điều chỉnh số người ($1$--$10$), thanh trượt ngân sách tổng ($\$10$--$\$220$, tự động hiển thị mức chi tiêu bình quân đầu người $B_{\text{người}}$), loại bữa ăn (\textit{Sáng, Trưa, Tối, Ăn nhẹ}), chế độ ăn (\textit{Bình thường, Ăn chay, Thuần chay, Ăn kiêng, Thích thịt, Thích cay}), thời gian chờ tối đa ($5$--$30$ phút, kèm giá trị calo mục tiêu $x_0$). Bên dưới là nhóm chọn nhanh chất gây dị ứng, nền ẩm thực yêu thích, ô nhập nguyên liệu không thích và hộp kiểm \texttt{strictDisliked} để chuyển đổi linh hoạt giữa việc \textit{chỉ trừ điểm $G_4$} và \textit{loại cứng ở tầng HỘI}. Ngoài ra, thanh tiêu đề cho phép nạp tức thì 5 kịch bản mẫu hoặc toàn bộ 30 phiên từ tập dữ liệu.
+    \item \textbf{Trọng số ưu tiên ($G_1$--$G_7$):} Hiển thị thanh phân bổ tỷ trọng 7 màu theo thời gian thực ở phía trên cùng 7 thanh trượt độc lập (từ $0\%$ đến $80\%$). Mỗi khi người dùng kéo một thanh trượt bất kỳ, hàm \texttt{adjustLockedWeights} tự động phân bổ lại phần trăm các tiêu chí còn lại theo tỷ lệ tương ứng sao cho tổng trọng số luôn được khóa chặt ở mức $\sum_{j=1}^7 w_j = 100\%$. Nút \textbf{Chia đều} cho phép đưa nhanh 7 tiêu chí về trạng thái cân bằng đồng đều ($\approx 14$--$15\%$ mỗi tiêu chí).
+\end{enumerate}
+
+Ngay khi một tham số hoặc trọng số thay đổi, chuỗi tính toán thực hiện qua 4 bước: (1) Lọc HỘI tập 39 món và thống kê số món bị loại theo từng nguyên nhân; (2) Tính ma trận phù hợp $r_{ij}$, ma trận có trọng số $v_{ij}$ và xếp hạng món lẻ bằng TOPSIS Tầng 1 và WSM; (3) Lấy tối đa Top-6 \textit{Main Course}, Top-4 \textit{Appetizer}, Top-4 \textit{Beverage} và Top-3 \textit{Dessert} để sinh tập tổ hợp khả thi (cắt tỉa tại ngưỡng tối đa 240 tổ hợp thỏa tổng chi phí $\le B_{\text{tổng}}$ và tổng khẩu phần $\ge P$); (4) Chấm điểm TOPSIS Tầng 2 trên 5 tiêu chí $K_1$--$K_5$ để xếp hạng toàn bộ Combo khả thi.
+
+Trên vùng hiển thị kết quả (cột phải), thanh \textbf{Phễu lọc HỘI} tóm tắt trực quan dòng dữ liệu (\textit{Thực đơn $\to$ Đạt HỘI $\to$ Tổ hợp khả thi}) cùng số lượng món bị loại theo từng nguyên nhân. Người dùng có thể chuyển đổi giữa hai nút góc nhìn:
+\begin{itemize}
+    \item \textbf{Giải trình Ma trận 2 Tầng:} Kiểm tra bảng số liệu chi tiết từng tiêu chí ($r_{ij}$, $v_{ij}$, $S^+$, $S^-$, WSM) ở cả Tầng 1 và Tầng 2, lọc riêng nhóm món đạt/loại, và xem bảng công thức chuẩn hóa kèm hệ số tương quan Spearman $\rho$.
+    \item \textbf{Đề xuất \& Đối chiếu:} Hiển thị đồng thời ba khối thông tin phục vụ ra quyết định: (i) \textbf{Bảng Xếp Hạng Combo Đề Xuất} gắn nhãn món theo nhóm (\textit{Khai vị, Món chính, Đồ uống, Tráng miệng}), thanh phân rã đóng góp $K_1$--$K_5$ và huy hiệu biến động hạng ($\blacktriangle / \blacktriangledown$); (ii) \textbf{Biểu đồ Radar 5 trục} ($K_1$--$K_5$) so sánh trực tiếp tối đa 4 Combo đã tích chọn; và (iii) \textbf{Gợi Ý Theo Món Lẻ} liệt kê các món đạt HỘI xếp hạng theo $C_i^*$ kèm bộ lọc theo từng nhóm món và thanh đóng góp $G_1$--$G_7$.
+\end{itemize}
+
+\subsection{Kết Quả Thực Nghiệm Theo Các Kịch Bản Đầu Vào}
+Để kiểm chứng tính đúng đắn và khả năng thích ứng của mô hình, nhóm tiến hành thử nghiệm thực tế trên 5 phiên mẫu đại diện từ \texttt{customer\_sessions\_master.csv} và thực hiện phân tích độ nhạy trọng số trên giao diện.
+
+\subsubsection{Kết quả đầu ra trên các phiên kịch bản mẫu}
+Bảng \ref{tab:exp_sessions_results} tổng hợp kết quả được tính toán và hiển thị trực tiếp trên giao diện đối với 5 kịch bản đầu vào khác nhau về quy mô bàn, ngân sách, chế độ ăn, dị ứng và chế độ ưu tiên.
+
+\begin{table}[!htbp]
+\centering
+\caption{Kết quả đầu ra thực tế của hệ thống trên 5 kịch bản mẫu tiêu biểu}
+\label{tab:exp_sessions_results}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{@{}lllllrrr@{}}
+\toprule
+\textbf{Phiên} & \textbf{Đầu vào chính} & \textbf{Đạt HỘI} & \textbf{Món lẻ \#1 ($C_1^*$)} & \textbf{Combo \#1 đề xuất} & \textbf{Giá (\$)} & \textbf{$C_1^{*\text{combo}}$} & \textbf{$\rho$} \\
+\midrule
+\texttt{S001} & 2 ng, \$65, 25p, Tối, Ăn ngon & 35/39 (240 CB) & Grilled Steak (0.744) & Margherita Pizza + Tiramisu & 18.43 & 0.747 & 0.962 \\
+\texttt{S002} & 1 ng, \$15, 15p, Trưa, Chay, Peanuts & 24/39 (73 CB) & Teh Tarik (0.774) & Margherita Pizza & 3.74 & 0.648 & 0.944 \\
+\texttt{S003} & 1 ng, \$12, 10p, Sáng, Thuần chay & 7/39 (4 CB) & Cendol (0.779) & Cendol + Soda & 11.30 & 0.716 & 0.750 \\
+\texttt{S005} & 4 ng, \$150, 30p, Tối, Thích thịt & 32/39 (240 CB) & Grilled Steak (0.774) & 4 Món chính + Caprese + Tiramisu & 82.44 & 0.735 & 0.931 \\
+\texttt{S006} & 3 ng, \$55, 20p, Tối, Thích cay & 34/39 (240 CB) & Laksa (0.797) & Laksa + Char Kway Teow + Kaya Toast + Teh Tarik & 49.83 & 0.807 & 0.958 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+Phân tích chi tiết một số trường hợp in ra trên giao diện:
+\begin{itemize}
+    \item \textbf{Kịch bản \texttt{S001} (Cặp đôi ăn tối, ngân sách \$65, không dị ứng, ưu tiên Ăn ngon):} Tầng lọc HỘI chỉ loại 4 món hết hàng, giữ lại 35 món hợp lệ và sinh đủ 240 Combo khả thi. Ở khối \textit{Gợi ý theo món lẻ}, các món dẫn đầu là \textit{Grilled Steak} ($C_1^* = 0.744$), \textit{Tiramisu} ($C_2^* = 0.743$) và \textit{Spinach Artichoke Dip} ($C_3^* = 0.725$). Ở khối \textit{Xếp hạng Combo}, \textbf{Combo \#1} là \textit{Margherita Pizza + Tiramisu} (\$18.43, chiếm $28\%$ ngân sách, $655\text{ kcal/người}$, rating TB $4.55$, $C_1^{*\text{combo}} = 0.747$), theo sau bởi \textit{Margherita Pizza + Caprese Salad} (\$15.54, $C_2^{*\text{combo}} = 0.731$) và \textit{Grilled Steak + Caprese Salad + Tiramisu} (\$49.68, $C_3^{*\text{combo}} = 0.731$). Thực khách có thể tích chọn cả 3 Combo này để thấy rõ trên Radar sự đánh đổi giữa Combo \#1 (giá rất hợp lý, khẩu phần đủ 2 người từ pizza) và Combo \#3 (rating cao $4.73$ nhưng chi phí chiếm $76\%$ ngân sách).
+    \item \textbf{Kịch bản \texttt{S003} (1 người ăn sáng, \$12, chờ tối đa 10 phút, thuần chay, dị ứng Dairy \& Eggs):} Đây là kịch bản có ràng buộc rất chặt. Thanh phễu lọc HỘI cho biết hệ thống đã loại \textbf{32/39 món} (30 món không thuần chay, 23 món chứa sữa/trứng, 19 món có thời gian chờ $> 10$ phút và 4 món hết hàng), chỉ còn \textbf{7 món} đạt chuẩn và sinh ra đúng \textbf{4 Combo} khả thi. \textbf{Combo \#1} (\textit{Cendol + Soda}, \$11.30, $94\%$ ngân sách, $430\text{ kcal}$ sát mục tiêu $x_0 = 420\text{ kcal}$ của bữa sáng, $C_1^{*\text{combo}} = 0.716$) đạt cả hai nhãn \textit{Top TOPSIS} và \textit{Best-seller}, trong khi Combo \#2 (\textit{Cendol + Lemonade}, \$11.47, $C_2^{*\text{combo}} = 0.679$) có rating cao nhất ($4.40$) và Combo \#3 (\textit{Cendol}, \$7.86) là phương án rẻ nhất.
+    \item \textbf{Kịch bản \texttt{S005} \& \texttt{S006} (Nhóm đông người 3--4 người):} Với \texttt{S005} (4 người, \$150, thích thịt, dị ứng hải sản có vỏ), hệ thống loại 4 món hết hàng và 3 món chứa \textit{Shellfish}, đồng thời tự động ghép đủ 4 suất món chính (\textit{Grilled Steak, Chicken Biryani, Paneer Butter Masala, Tandoori Chicken}) kèm khai vị \textit{Caprese Salad} và tráng miệng \textit{Tiramisu} (\$82.44, $765\text{ kcal/người}$ sát mục tiêu $750\text{ kcal}$ của \textit{Meat Lover}). Với \texttt{S006} (3 người thích cay, thích ẩm thực Đông Nam Á/Ấn Độ/Trung Hoa), ba món dẫn đầu đều là đặc sản Đông Nam Á cay hợp gu (\textit{Laksa} $0.797$, \textit{Char Kway Teow} $0.776$, \textit{Chicken Rice} $0.746$), và Combo \#1 đạt $C_1^{*\text{combo}} = 0.807$ với chi phí \$49.83 ($91\%$ ngân sách \$55).
+\end{itemize}
+
+\subsubsection{Phân tích độ nhạy theo trọng số (Sensitivity Analysis)}
+Để đánh giá mức độ nhạy của giao diện khi người dùng kéo các thanh trượt $G_1$--$G_7$ hoặc nhấn nút \textbf{Chia đều}, nhóm giữ nguyên ngữ cảnh đầu vào của phiên \texttt{S001} (2 người, \$65, 25 phút, ưa thích món Ý/Âu) và thay đổi 4 bộ trọng số khác nhau. Kết quả đối chiếu được ghi nhận trong Bảng \ref{tab:sensitivity_s001}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Biến động kết quả đề xuất trên kịch bản \texttt{S001} khi thay đổi trọng số $G_1$--$G_7$}
+\label{tab:sensitivity_s001}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{@{}lllrrr@{}}
+\toprule
+\textbf{Bộ trọng số} & \textbf{Món lẻ \#1 ($C_1^*$)} & \textbf{Combo \#1 trên giao diện} & \textbf{Tổng tiền} & \textbf{$C_1^{*\text{combo}}$} & \textbf{$\rho(\text{TOPSIS,WSM})$} \\
+\midrule
+Cân bằng ($w_1=20\%$) & Margherita Pizza (0.664) & Margherita Pizza + Teh Tarik + Brownie & \$10.68 & 0.732 & 0.954 \\
+Tiết kiệm ($w_1=40\%$) & Margherita Pizza (0.781) & Margherita Pizza + Teh Tarik + Brownie & \$10.68 & 0.738 & 0.901 \\
+Ăn ngon ($w_4=30\%, w_5=30\%$) & Grilled Steak (0.744) & Margherita Pizza + Tiramisu & \$18.43 & 0.747 & 0.962 \\
+Chia đều ($\approx 14\%$ mỗi TC) & Kaya Toast Set (0.646) & Margherita Pizza + Caprese Salad + Teh Tarik & \$18.70 & 0.744 & 0.946 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+Kết quả Bảng \ref{tab:sensitivity_s001} cho thấy:
+\begin{itemize}
+    \item Khi đẩy trọng số giá $G_1$ lên $40\%$ (\textit{Tiết kiệm}), điểm của \textit{Margherita Pizza} tăng mạnh từ $0.664$ lên $0.781$ và hệ thống ưu tiên Combo 3 món có giá rất thấp (\$10.68).
+    \item Khi tăng mạnh trọng số khẩu vị $G_4$ và đánh giá $G_5$ lên cùng $30\%$ (\textit{Ăn ngon}), món chính chất lượng cao \textit{Grilled Steak} vươn lên hạng \#1 món lẻ ($0.744$) và Combo \#1 chuyển sang cặp món Ý có rating cao hơn (\textit{Margherita Pizza + Tiramisu}, \$18.43).
+    \item Hệ số tương quan hạng Spearman $\rho$ giữa TOPSIS và WSM đạt giá trị cao ($0.901$--$0.962$ trên các cấu hình chuẩn, và $0.750$ ngay cả ở trường hợp chỉ còn 7 món như \texttt{S003}), chứng tỏ thứ hạng Tầng 1 có độ tin cậy và tính ổn định nhất quán cao.
+\end{itemize}
 
 % ==============================================================================
 % CHƯƠNG 5
@@ -503,10 +625,29 @@ Hệ thống nguyên mẫu được xây dựng và kiểm thử trên hai phân
 \section{Kết Luận và Hướng Phát Triển}
 
 \subsection{Kết Quả Đạt Được}
-\textit{[Tóm tắt các kết quả đạt được của đề tài, những ưu điểm nổi bật và tính hữu ích thực tiễn của hệ thống hỗ trợ ra quyết định đã xây dựng.]}
+Đề tài đã hoàn thành việc nghiên cứu, thiết kế và cài đặt nguyên mẫu hệ thống trợ giúp quyết định lựa chọn thực đơn nhà hàng (\textbf{Menu-DSS}) với các kết quả trọng tâm sau:
+\begin{enumerate}
+    \item \textbf{Chuẩn hóa và làm giàu bộ dữ liệu thực đơn đa nguồn:} Xây dựng thành công quy trình ETL kết hợp 3 bộ dữ liệu Kaggle thành tập chuẩn \texttt{menu\_dss\_master.csv} gồm 39 món ăn với 22 thuộc tính định lượng, định tính, dinh dưỡng và dị ứng, cùng 20 hồ sơ khách hàng và 30 phiên dùng bữa thực nghiệm.
+    \item \textbf{Xây dựng mô hình ra quyết định lai hai tầng (Two-Stage Hybrid TOPSIS):} Kết hợp chặt chẽ giữa tầng lọc loại trừ tuyệt đối (\textbf{HỘI}) nhằm đảm bảo an toàn dị ứng và khả thi vận hành, với thuật toán TOPSIS ở cả hai cấp độ: chấm điểm món lẻ ($39 \times 7$ tiêu chí) và sinh/xếp hạng tổ hợp bữa ăn hoàn chỉnh ($M \times 5$ tiêu chí). Mô hình giải quyết được bài toán chọn mâm ăn thực tế thay vì chỉ gợi ý món rời rạc, đồng thời được đối chứng ổn định với WSM qua chỉ số Spearman ($\rho > 0.90$ ở hầu hết các kịch bản).
+    \item \textbf{Phát triển giao diện web tương tác trực quan, mạch lạc:} Ứng dụng web bằng React và Tailwind CSS tách biệt rõ ràng giữa khu vực thiết lập đầu vào (ngữ cảnh, ràng buộc cứng, thanh trượt trọng số tự động chuẩn hóa $100\%$ kèm nút \textit{Chia đều}) và khu vực kết quả (tab \textit{Giải trình Ma trận 2 Tầng} phục vụ kiểm chứng thuật toán và tab \textit{Đề xuất \& Đối chiếu} hiển thị đồng thời bảng xếp hạng Combo, biểu đồ Radar 5 trục và gợi ý theo Món lẻ).
+\end{enumerate}
 
 \subsection{Hạn Chế và Hướng Mở Rộng}
-\textit{[Nêu rõ các điểm hạn chế chưa tối ưu (ví dụ: kích thước tập dữ liệu còn nhỏ, chưa cập nhật dữ liệu theo thời gian thực) và đề xuất các hướng cải tiến, mở rộng hệ thống trong tương lai.]}
+Bên cạnh các kết quả đạt được, hệ thống vẫn tồn tại một số hạn chế cần tiếp tục khắc phục và mở rộng trong giai đoạn phát triển tiếp theo:
+
+\subsubsection{Các hạn chế hiện tại}
+\begin{itemize}
+    \item \textbf{Quy mô dữ liệu và tính thời gian thực:} Tập thực đơn mới dừng ở 39 món ăn cố định với một số trường thông tin (calo, khẩu phần, trạng thái hết hàng) được mô phỏng ngoại tuyến, chưa kết nối trực tiếp với hệ thống POS hoặc màn hình điều phối bếp (KDS) để cập nhật tồn kho và thời gian chờ theo thời gian thực.
+    \item \textbf{Giới hạn không gian sinh tổ hợp:} Thuật toán sinh Combo hiện giới hạn lấy Top-$K$ món mỗi nhóm ($6$ món chính, $4$ khai vị, $4$ đồ uống, $3$ tráng miệng), mỗi nhóm phụ tối đa 1 món và dừng ở ngưỡng 240 tổ hợp. Với các bàn tiệc rất đông người cần gọi nhiều món khai vị hoặc nhiều đồ uống khác nhau, không gian tìm kiếm hiện tại chưa bao phủ hết mọi phương án ghép.
+    \item \textbf{Khả năng học từ phản hồi và tùy biến trọng số nâng cao:} Phiên bản giao diện hiện tại tối giản phần trọng số về 7 thanh trượt trực tiếp để người dùng phổ thông thao tác nhanh, chưa tích hợp trực tiếp công cụ ma trận so sánh cặp AHP hoặc cơ chế tự động học điều chỉnh trọng số từ lịch sử chọn món thực tế của khách hàng.
+\end{itemize}
+
+\subsubsection{Hướng mở rộng trong tương lai}
+\begin{itemize}
+    \item \textbf{Tích hợp dữ liệu vận hành thời gian thực:} Kết nối API với hệ thống quản lý nhà hàng (POS/Inventory) để đồng bộ tự động số lượng nguyên liệu còn lại, thời gian chờ dự kiến theo tải hiện tại của bếp và giá khuyến mãi theo khung giờ.
+    \item \textbf{Kết hợp Học máy và Khai phá luật kết hợp:} Áp dụng các thuật toán lọc cộng tác (\textit{Collaborative Filtering}) hoặc khai phá tập phổ biến (\textit{FP-Growth / Apriori}) trên lịch sử hóa đơn để tự động gợi ý các cặp món ăn hợp vị và cá nhân hóa trọng số mặc định cho từng phân khúc khách hàng quen.
+    \item \textbf{Tối ưu tổ hợp bằng Quy hoạch tuyến tính nguyên (MILP) và triển khai QR Menu:} Thay thế cơ chế duyệt tổ hợp giới hạn bằng mô hình tối ưu MILP khi mở rộng thực đơn lên hàng trăm món hoặc bàn tiệc lớn; đồng thời đóng gói giao diện theo chuẩn di động tích hợp trực tiếp vào hệ thống gọi món qua mã QR tại bàn.
+\end{itemize}
 
 \newpage
 \bibliographystyle{plain}
