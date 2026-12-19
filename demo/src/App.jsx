@@ -140,6 +140,8 @@ export default function App() {
   const [dishCategoryFilter, setDishCategoryFilter] = useState('all'); // 'all' | 'Main Course' | 'Appetizer' | 'Beverage' | 'Dessert'
   const [showAllDishes, setShowAllDishes] = useState(false);
   const [checkedComboIds, setCheckedComboIds] = useState([]);
+  const [checkedDishIds, setCheckedDishIds] = useState([]);
+  const [radarMode, setRadarMode] = useState('combo'); // 'combo' | 'dish'
 
   // Track previous TOPSIS rank by stable comboSignature so user sees ▲/▼ changes when tweaking weights
   const rankHistoryRef = useRef({ key: '', curr: new Map(), prev: new Map() });
@@ -148,6 +150,7 @@ export default function App() {
     if (sessionId === 'CUSTOM') {
       setConfig(DEFAULT_CONFIG);
       setCheckedComboIds([]);
+      setCheckedDishIds([]);
       return;
     }
     const found = dssData.sessions.find((s) => s.session_id === sessionId);
@@ -180,6 +183,7 @@ export default function App() {
       customComboWeights: null,
     });
     setCheckedComboIds([]);
+    setCheckedDishIds([]);
   };
 
   const handleChangeWeights = (nextWeights, presetId = 'custom') => {
@@ -280,6 +284,36 @@ export default function App() {
         .map((id) => comboResult.combos.find((c) => c.comboId === id))
         .filter(Boolean),
     [checkedComboIds, comboResult.combos]
+  );
+
+  // Preserve user-checked dishes across filter/weight changes if they remain valid; default to Top 3
+  useEffect(() => {
+    const validSet = new Set(matrixResult.valid.map((d) => d.id));
+    setCheckedDishIds((prev) => {
+      const kept = prev.filter((id) => validSet.has(id));
+      if (kept.length > 0) return kept;
+      return matrixResult.valid.slice(0, 3).map((d) => d.id);
+    });
+  }, [matrixResult.valid]);
+
+  const toggleCheckedDish = (dishId) => {
+    setCheckedDishIds((prev) => {
+      if (prev.includes(dishId)) {
+        return prev.filter((id) => id !== dishId);
+      }
+      if (prev.length >= 4) {
+        return [...prev.slice(1), dishId];
+      }
+      return [...prev, dishId];
+    });
+  };
+
+  const checkedDishes = useMemo(
+    () =>
+      checkedDishIds
+        .map((id) => matrixResult.valid.find((d) => d.id === id))
+        .filter(Boolean),
+    [checkedDishIds, matrixResult.valid]
   );
 
   const activeDetailCombo = useMemo(
@@ -973,23 +1007,57 @@ export default function App() {
                     )}
                   </section>
 
-                  {/* 5-Axis Radar Comparison */}
+                  {/* Dual-Mode Radar Comparison (Combo K1–K5 | Dish G1–G7) */}
                   <section className="bg-white border border-[#dce7df] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(19,36,28,0.03)]">
-                    <div className="px-4 py-2.5 border-b border-[#dce7df] bg-[#f8fbf9] flex items-center justify-between gap-2">
+                    <div className="px-4 py-2.5 border-b border-[#dce7df] bg-[#f8fbf9] flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <BarChart3 className="w-4 h-4 text-[#1e6f50]" />
                         <h2 className="text-xs font-bold uppercase tracking-wide text-[#13241c]">
-                          Biểu đồ Radar 5 tiêu chí K1–K5 ({checkedCombos.length}/4 combo đã chọn)
+                          {radarMode === 'combo'
+                            ? `Biểu đồ Radar Combo K1–K5 (${checkedCombos.length}/4 đã chọn)`
+                            : `Biểu đồ Radar Món lẻ G1–G7 (${checkedDishes.length}/4 đã chọn)`}
                         </h2>
                       </div>
-                      {matrixResult.spearmanRho !== null && (
-                        <span className="text-[11px] font-mono text-[#5c7266]">
-                          ρ(TOPSIS, WSM) = {matrixResult.spearmanRho.toFixed(3)}
-                        </span>
-                      )}
+
+                      <div className="flex items-center gap-2">
+                        <div className="inline-flex items-center bg-[#edf4ef] p-0.5 rounded-lg border border-[#d6e5db] text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => setRadarMode('combo')}
+                            className={`px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors ${
+                              radarMode === 'combo'
+                                ? 'bg-white text-[#1e6f50] font-semibold shadow-xs'
+                                : 'text-[#475c51] hover:text-[#13241c]'
+                            }`}
+                          >
+                            Combo (K1–K5)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRadarMode('dish')}
+                            className={`px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors ${
+                              radarMode === 'dish'
+                                ? 'bg-white text-[#1e6f50] font-semibold shadow-xs'
+                                : 'text-[#475c51] hover:text-[#13241c]'
+                            }`}
+                          >
+                            Món lẻ (G1–G7)
+                          </button>
+                        </div>
+
+                        {matrixResult.spearmanRho !== null && (
+                          <span className="text-[11px] font-mono text-[#5c7266] hidden sm:inline">
+                            ρ(TOPSIS, WSM) = {matrixResult.spearmanRho.toFixed(3)}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="p-4">
-                      <RadarChart combos={checkedCombos} />
+                      <RadarChart
+                        mode={radarMode}
+                        combos={checkedCombos}
+                        dishes={checkedDishes}
+                      />
                     </div>
                   </section>
 
@@ -1001,7 +1069,7 @@ export default function App() {
                           Gợi Ý Theo Món Lẻ ({filteredDishes.length} món đạt HỘI)
                         </h2>
                         <p className="text-[11px] text-[#6b8075]">
-                          Xếp hạng món đơn lẻ theo TOPSIS Tầng 1 (Cᵢ*) dựa trên bộ trọng số G1–G7 hiện tại
+                          Xếp hạng món đơn lẻ theo TOPSIS Tầng 1 (Cᵢ*) · Tích chọn tối đa 4 món để đối chiếu trên Radar G1–G7
                         </p>
                       </div>
 
@@ -1049,6 +1117,11 @@ export default function App() {
                       <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
                         {visibleDishes.map((dish) => {
                           const inSelectedCombo = highlightedDishIds.has(dish.id);
+                          const dishRadarIdx = checkedDishIds.indexOf(dish.id);
+                          const isDishChecked = dishRadarIdx !== -1;
+                          const dishSlotColor = isDishChecked
+                            ? PALETTE_SLOTS[dishRadarIdx % PALETTE_SLOTS.length].stroke
+                            : null;
                           const totalDishV =
                             CRITERIA_META.reduce((s, c) => s + (dish.v[c.key] || 0), 0) || 1;
 
@@ -1056,33 +1129,54 @@ export default function App() {
                             <div
                               key={dish.id}
                               className={`rounded-xl border p-3 flex flex-col justify-between gap-2 transition-colors tabular-nums ${
-                                inSelectedCombo
-                                  ? 'border-[#9dc4ae] bg-[#f4f9f6]'
-                                  : 'border-[#dce7df] bg-[#fcfefd] hover:border-[#b7d4c2]'
+                                isDishChecked
+                                  ? 'border-[#8ebea2] bg-[#f5faf7]'
+                                  : inSelectedCombo
+                                    ? 'border-[#9dc4ae] bg-[#f4f9f6]'
+                                    : 'border-[#dce7df] bg-[#fcfefd] hover:border-[#b7d4c2]'
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="px-1.5 py-0.5 rounded bg-[#edf4ef] font-mono text-[10px] font-bold text-[#1e6f50]">
-                                      #{dish.topsisRank}
-                                    </span>
-                                    <h3 className="text-xs font-bold text-[#13241c] truncate">
-                                      {dish.dish_name}
-                                    </h3>
-                                  </div>
-                                  <div className="text-[10px] text-[#6b8075] mt-1 flex flex-wrap items-center gap-1.5">
-                                    <span className="px-1.5 py-0 rounded bg-white border border-[#dce7df] font-medium text-[#475c51]">
-                                      {CATEGORY_SHORT[dish.category] || dish.category}
-                                    </span>
-                                    <span>{dish.cuisine_type}</span>
-                                    <span>·</span>
-                                    <span>{dish.food_type}</span>
-                                    {inSelectedCombo && (
-                                      <span className="px-1.5 py-0 rounded bg-[#eaf5ef] text-[#1e6f50] font-semibold border border-[#cde4d6]">
-                                        Trong Combo #1
+                                <div className="flex items-start gap-2 min-w-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={isDishChecked}
+                                    onChange={() => {
+                                      toggleCheckedDish(dish.id);
+                                      setRadarMode('dish');
+                                    }}
+                                    aria-label={`Chọn ${dish.dish_name} để so sánh Radar`}
+                                    className="mt-0.5 h-3.5 w-3.5 rounded border-[#b7d4c2] accent-[#1e6f50] cursor-pointer shrink-0"
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="px-1.5 py-0.5 rounded bg-[#edf4ef] font-mono text-[10px] font-bold text-[#1e6f50]">
+                                        #{dish.topsisRank}
                                       </span>
-                                    )}
+                                      {dishSlotColor && (
+                                        <span
+                                          className="w-2 h-2 rounded-full inline-block shrink-0"
+                                          style={{ backgroundColor: dishSlotColor }}
+                                          title="Đang hiển thị trên biểu đồ Radar món lẻ"
+                                        />
+                                      )}
+                                      <h3 className="text-xs font-bold text-[#13241c] truncate">
+                                        {dish.dish_name}
+                                      </h3>
+                                    </div>
+                                    <div className="text-[10px] text-[#6b8075] mt-1 flex flex-wrap items-center gap-1.5">
+                                      <span className="px-1.5 py-0 rounded bg-white border border-[#dce7df] font-medium text-[#475c51]">
+                                        {CATEGORY_SHORT[dish.category] || dish.category}
+                                      </span>
+                                      <span>{dish.cuisine_type}</span>
+                                      <span>·</span>
+                                      <span>{dish.food_type}</span>
+                                      {inSelectedCombo && (
+                                        <span className="px-1.5 py-0 rounded bg-[#eaf5ef] text-[#1e6f50] font-semibold border border-[#cde4d6]">
+                                          Trong Combo #1
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
 

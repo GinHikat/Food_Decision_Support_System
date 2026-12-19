@@ -1,11 +1,21 @@
 import React, { useState } from 'react';
 
-const AXES = [
+const COMBO_AXES = [
   { key: 'cost', label: 'K1 Giá tiền', angleDeg: -90 },
   { key: 'nutrition', label: 'K2 Calo', angleDeg: -18 },
   { key: 'quality', label: 'K3 Chất lượng', angleDeg: 54 },
   { key: 'diversity', label: 'K4 Đa dạng', angleDeg: 126 },
   { key: 'popular', label: 'K5 Phổ biến', angleDeg: 198 },
+];
+
+const DISH_AXES = [
+  { key: 'price', label: 'G1 Giá', angleDeg: -90 },
+  { key: 'wait', label: 'G2 Chờ', angleDeg: -90 + (360 / 7) * 1 },
+  { key: 'cal', label: 'G3 Calo', angleDeg: -90 + (360 / 7) * 2 },
+  { key: 'taste', label: 'G4 Khẩu vị', angleDeg: -90 + (360 / 7) * 3 },
+  { key: 'rating', label: 'G5 Rating', angleDeg: -90 + (360 / 7) * 4 },
+  { key: 'popular', label: 'G6 Phổ biến', angleDeg: -90 + (360 / 7) * 5 },
+  { key: 'portion', label: 'G7 Khẩu phần', angleDeg: -90 + (360 / 7) * 6 },
 ];
 
 export const PALETTE_SLOTS = [
@@ -43,19 +53,46 @@ function polarToCartesian(cx, cy, radius, angleDeg) {
   };
 }
 
-export default function RadarChart({ combos }) {
+export default function RadarChart({ mode = 'combo', combos = [], dishes = [] }) {
   const [hoveredId, setHoveredId] = useState(null);
 
-  const size = 320;
+  const isDishMode = mode === 'dish';
+  const axes = isDishMode ? DISH_AXES : COMBO_AXES;
+
+  const items = isDishMode
+    ? dishes.map((d) => ({
+        id: d.id,
+        pillLabel: `#${d.topsisRank} ${d.dish_name}`,
+        colLabel: `#${d.topsisRank} ${d.dish_name}`,
+        scores: {
+          price: Math.round((d.r?.price || 0) * 100),
+          wait: Math.round((d.r?.wait || 0) * 100),
+          cal: Math.round((d.r?.cal || 0) * 100),
+          taste: Math.round((d.r?.taste || 0) * 100),
+          rating: Math.round((d.r?.rating || 0) * 100),
+          popular: Math.round((d.r?.popular || 0) * 100),
+          portion: Math.round((d.r?.portion || 0) * 100),
+        },
+      }))
+    : combos.map((cb) => ({
+        id: cb.comboId,
+        pillLabel: `#${cb.comboRank} ($${cb.totalCost.toFixed(2)})`,
+        colLabel: `Combo #${cb.comboRank}`,
+        scores: cb.radar || {},
+      }));
+
+  const size = 340;
   const cx = size / 2;
   const cy = size / 2;
-  const maxRadius = 100;
+  const maxRadius = 102;
   const levels = [20, 40, 60, 80, 100];
 
-  if (!combos || combos.length === 0) {
+  if (!items || items.length === 0) {
     return (
       <div className="py-8 text-center text-xs text-[#6b8075]">
-        Tích chọn 1–4 combo trong danh sách xếp hạng ở trên để so sánh trên Biểu đồ Radar.
+        {isDishMode
+          ? 'Tích chọn 1–4 món ăn trong mục Gợi Ý Theo Món Lẻ bên dưới để so sánh trên Biểu đồ Radar G1–G7.'
+          : 'Tích chọn 1–4 combo trong danh sách xếp hạng ở trên để so sánh trên Biểu đồ Radar K1–K5.'}
       </div>
     );
   }
@@ -64,15 +101,15 @@ export default function RadarChart({ combos }) {
     <div className="flex flex-col items-center">
       {/* Legend Pills */}
       <div className="w-full flex flex-wrap items-center justify-center gap-2 mb-2">
-        {combos.map((cb, idx) => {
+        {items.map((item, idx) => {
           const st = PALETTE_SLOTS[idx % PALETTE_SLOTS.length];
-          const isFocused = hoveredId === cb.comboId;
+          const isFocused = hoveredId === item.id;
           const isDimmed = hoveredId && !isFocused;
           return (
             <button
-              key={cb.comboId}
+              key={item.id}
               type="button"
-              onMouseEnter={() => setHoveredId(cb.comboId)}
+              onMouseEnter={() => setHoveredId(item.id)}
               onMouseLeave={() => setHoveredId(null)}
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-opacity cursor-pointer ${
                 isDimmed ? 'opacity-40' : 'opacity-100'
@@ -84,12 +121,10 @@ export default function RadarChart({ combos }) {
               }}
             >
               <span
-                className="w-2 h-2 rounded-full inline-block"
+                className="w-2 h-2 rounded-full inline-block shrink-0"
                 style={{ backgroundColor: st.stroke }}
               />
-              <span>
-                #{cb.comboRank} (${cb.totalCost.toFixed(2)})
-              </span>
+              <span className="truncate max-w-[160px]">{item.pillLabel}</span>
             </button>
           );
         })}
@@ -98,13 +133,17 @@ export default function RadarChart({ combos }) {
       {/* SVG Radar */}
       <svg
         viewBox={`0 0 ${size} ${size}`}
-        className="w-full max-w-[320px] h-auto overflow-visible"
+        className="w-full max-w-[340px] h-auto overflow-visible"
         role="img"
-        aria-label="Biểu đồ Radar so sánh các combo đã chọn"
+        aria-label={
+          isDishMode
+            ? 'Biểu đồ Radar 7 tiêu chí so sánh các món ăn đã chọn'
+            : 'Biểu đồ Radar 5 tiêu chí so sánh các combo đã chọn'
+        }
       >
         {levels.map((lvl) => {
           const r = (lvl / 100) * maxRadius;
-          const pts = AXES.map((ax) => {
+          const pts = axes.map((ax) => {
             const p = polarToCartesian(cx, cy, r, ax.angleDeg);
             return `${p.x},${p.y}`;
           }).join(' ');
@@ -130,12 +169,12 @@ export default function RadarChart({ combos }) {
           );
         })}
 
-        {AXES.map((ax) => {
+        {axes.map((ax) => {
           const end = polarToCartesian(cx, cy, maxRadius, ax.angleDeg);
           const labelPos = polarToCartesian(cx, cy, maxRadius + 20, ax.angleDeg);
           let textAnchor = 'middle';
-          if (Math.cos((ax.angleDeg * Math.PI) / 180) > 0.25) textAnchor = 'start';
-          if (Math.cos((ax.angleDeg * Math.PI) / 180) < -0.25) textAnchor = 'end';
+          if (Math.cos((ax.angleDeg * Math.PI) / 180) > 0.22) textAnchor = 'start';
+          if (Math.cos((ax.angleDeg * Math.PI) / 180) < -0.22) textAnchor = 'end';
 
           return (
             <g key={ax.key}>
@@ -154,13 +193,13 @@ export default function RadarChart({ combos }) {
           );
         })}
 
-        {combos.map((cb, idx) => {
+        {items.map((item, idx) => {
           const st = PALETTE_SLOTS[idx % PALETTE_SLOTS.length];
-          const isFocused = hoveredId === cb.comboId;
+          const isFocused = hoveredId === item.id;
           const isDimmed = hoveredId && !isFocused;
 
-          const points = AXES.map((ax) => {
-            const val = cb.radar[ax.key] || 0;
+          const points = axes.map((ax) => {
+            const val = item.scores[ax.key] || 0;
             const r = (val / 100) * maxRadius;
             return polarToCartesian(cx, cy, r, ax.angleDeg);
           });
@@ -169,10 +208,10 @@ export default function RadarChart({ combos }) {
 
           return (
             <g
-              key={cb.comboId}
+              key={item.id}
               className="radar-polygon"
               style={{ opacity: isDimmed ? 0.18 : 1 }}
-              onMouseEnter={() => setHoveredId(cb.comboId)}
+              onMouseEnter={() => setHoveredId(item.id)}
               onMouseLeave={() => setHoveredId(null)}
             >
               <polygon
@@ -183,7 +222,7 @@ export default function RadarChart({ combos }) {
                 strokeLinejoin="round"
               />
               {points.map((p, aIdx) => (
-                <g key={AXES[aIdx].key}>
+                <g key={axes[aIdx].key}>
                   <circle
                     cx={p.x}
                     cy={p.y}
@@ -202,7 +241,7 @@ export default function RadarChart({ combos }) {
                       fontFamily="JetBrains Mono, monospace"
                       fill={st.stroke}
                     >
-                      {cb.radar[AXES[aIdx].key]}
+                      {item.scores[axes[aIdx].key]}
                     </text>
                   )}
                 </g>
@@ -218,24 +257,25 @@ export default function RadarChart({ combos }) {
           <thead>
             <tr className="border-b border-[#dce7df] text-[#6b8075]">
               <th className="py-1.5 text-left font-medium">Trục đánh giá</th>
-              {combos.map((cb, idx) => (
+              {items.map((item, idx) => (
                 <th
-                  key={cb.comboId}
-                  className="py-1.5 text-right font-semibold"
+                  key={item.id}
+                  className="py-1.5 text-right font-semibold max-w-[110px] truncate"
                   style={{ color: PALETTE_SLOTS[idx % PALETTE_SLOTS.length].stroke }}
+                  title={item.colLabel}
                 >
-                  Combo #{cb.comboRank}
+                  {item.colLabel}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {AXES.map((ax) => (
+            {axes.map((ax) => (
               <tr key={ax.key} className="border-b border-[#edf4ef]">
                 <td className="py-1 text-[#475c51]">{ax.label}</td>
-                {combos.map((cb) => (
-                  <td key={cb.comboId} className="py-1 text-right font-mono text-[#13241c]">
-                    {cb.radar[ax.key]}
+                {items.map((item) => (
+                  <td key={item.id} className="py-1 text-right font-mono text-[#13241c]">
+                    {item.scores[ax.key]}
                   </td>
                 ))}
               </tr>
