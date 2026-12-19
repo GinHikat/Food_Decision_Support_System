@@ -17,10 +17,14 @@ export default function DecisionTable({
 }) {
   const [stageTab, setStageTab] = useState('dish'); // 'dish' | 'combo'
   const [viewMode, setViewMode] = useState('r'); // 'r' | 'v' | 'scores'
+  const [dishFilter, setDishFilter] = useState('all'); // 'all' | 'valid' | 'excluded'
   const [hoveredCriterion, setHoveredCriterion] = useState(null);
 
   const { allRows, valid, excluded, normWeights, targetKcal, budgetPerPerson } = matrixResult;
   const { combos, comboWeights } = comboResult;
+
+  const visibleDishRows =
+    dishFilter === 'valid' ? valid : dishFilter === 'excluded' ? excluded : allRows;
 
   return (
     <section className="bg-white border border-[#dce7df] rounded-xl flex flex-col overflow-hidden shadow-[0_1px_2px_rgba(19,36,28,0.03)]">
@@ -39,7 +43,7 @@ export default function DecisionTable({
                 : 'text-[#475c51] hover:text-[#13241c]'
             }`}
           >
-            Tầng 1: 39 Món × 7 TC
+            Tầng 1: {allRows.length} Món × 7 TC
           </button>
           <button
             type="button"
@@ -79,33 +83,58 @@ export default function DecisionTable({
         </div>
       </div>
 
-      {/* Formula Readout Strip */}
-      <div className="px-4 py-1.5 border-b border-[#edf4ef] bg-[#fcfefd] flex items-center gap-2 text-[11px] text-[#475c51] min-h-[28px]">
-        <Info className="w-3.5 h-3.5 text-[#1e6f50] shrink-0" />
-        {hoveredCriterion ? (
-          <div className="truncate">
-            <strong className="text-[#13241c]">
-              {hoveredCriterion.id} — {hoveredCriterion.name}
-            </strong>{' '}
-            <span className="font-mono text-[#1e6f50]">{hoveredCriterion.formula}</span> ·{' '}
-            <span className="font-mono">
-              w ={' '}
-              {(
-                (stageTab === 'dish'
-                  ? normWeights[hoveredCriterion.key]
-                  : comboWeights[hoveredCriterion.key]) * 100
-              ).toFixed(0)}
-              %
+      {/* Formula Readout Strip + Dish Eligibility Filter */}
+      <div className="px-4 py-2 border-b border-[#edf4ef] bg-[#fcfefd] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#475c51] min-h-[32px]">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <Info className="w-3.5 h-3.5 text-[#1e6f50] shrink-0" />
+          {hoveredCriterion ? (
+            <div className="truncate">
+              <strong className="text-[#13241c]">
+                {hoveredCriterion.id} — {hoveredCriterion.name}
+              </strong>{' '}
+              <span className="font-mono text-[#1e6f50]">{hoveredCriterion.formula}</span> ·{' '}
+              <span className="font-mono">
+                w ={' '}
+                {(
+                  (stageTab === 'dish'
+                    ? normWeights[hoveredCriterion.key]
+                    : comboWeights[hoveredCriterion.key]) * 100
+                ).toFixed(0)}
+                %
+              </span>
+            </div>
+          ) : stageTab === 'dish' ? (
+            <span className="text-[#6b8075] truncate">
+              {valid.length} đạt HỘI / {excluded.length} bị loại · B = ${budgetPerPerson}/ng, x₀ = {targetKcal} kcal · Di chuột vào G1–G7 xem công thức.
             </span>
+          ) : (
+            <span className="text-[#6b8075] truncate">
+              Hiển thị Top 30/{combos.length} Combo khả thi chấm bằng TOPSIS Tầng 2 · Di chuột vào K1–K5 xem công thức.
+            </span>
+          )}
+        </div>
+
+        {stageTab === 'dish' && (
+          <div className="flex items-center gap-1 text-[10px]">
+            {[
+              { id: 'all', label: `Tất cả (${allRows.length})` },
+              { id: 'valid', label: `Đạt (${valid.length})` },
+              { id: 'excluded', label: `Loại (${excluded.length})` },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setDishFilter(f.id)}
+                className={`px-2 py-0.5 rounded border font-medium cursor-pointer transition-colors ${
+                  dishFilter === f.id
+                    ? 'bg-[#1e6f50] text-white border-[#1e6f50]'
+                    : 'bg-white text-[#475c51] border-[#d6e5db] hover:border-[#1e6f50]'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
-        ) : stageTab === 'dish' ? (
-          <span className="text-[#6b8075] truncate">
-            {valid.length} đạt HỘI / {excluded.length} bị loại · B = ${budgetPerPerson}/ng, x₀ = {targetKcal} kcal · Di chuột vào G1–G7 xem công thức.
-          </span>
-        ) : (
-          <span className="text-[#6b8075] truncate">
-            Hiển thị Top 30/{combos.length} Combo khả thi chấm bằng TOPSIS Tầng 2 · Di chuột vào K1–K5 xem công thức.
-          </span>
         )}
       </div>
 
@@ -145,7 +174,7 @@ export default function DecisionTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#edf4ef]">
-              {allRows.map((row) => {
+              {visibleDishRows.map((row) => {
                 const inFocusedCombo = highlightedDishIds?.has(row.id);
 
                 if (!row.isEligible) {
@@ -166,8 +195,20 @@ export default function DecisionTable({
                           Loại tại tầng HỘI
                         </td>
                       )}
-                      <td className="py-1.5 pl-2 pr-3 text-right text-[10px] font-medium text-[#c2410c] whitespace-nowrap">
-                        {row.excludeReasons[0]}
+                      <td
+                        className="py-1.5 pl-2 pr-3 text-right text-[10px] font-medium text-[#c2410c]"
+                        title={row.excludeReasons.join(' · ')}
+                      >
+                        <div className="flex flex-wrap justify-end gap-1">
+                          {row.excludeReasons.map((reason, rIdx) => (
+                            <span
+                              key={rIdx}
+                              className="px-1.5 py-0 rounded bg-[#fdebe2] border border-[#f5cbb5] whitespace-nowrap"
+                            >
+                              {reason}
+                            </span>
+                          ))}
+                        </div>
                       </td>
                     </tr>
                   );
