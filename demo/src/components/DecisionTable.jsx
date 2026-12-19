@@ -14,8 +14,12 @@ export default function DecisionTable({
   comboResult,
   highlightedDishIds,
   checkedComboIds,
+  stageTab: controlledStageTab,
+  onStageChange,
 }) {
-  const [stageTab, setStageTab] = useState('dish'); // 'dish' | 'combo'
+  const [internalStageTab, setInternalStageTab] = useState('dish'); // 'dish' | 'combo'
+  const stageTab = controlledStageTab ?? internalStageTab;
+  const setStageTab = onStageChange ?? setInternalStageTab;
   const [viewMode, setViewMode] = useState('r'); // 'r' | 'v' | 'scores'
   const [dishFilter, setDishFilter] = useState('all'); // 'all' | 'valid' | 'excluded'
   const [hoveredCriterion, setHoveredCriterion] = useState(null);

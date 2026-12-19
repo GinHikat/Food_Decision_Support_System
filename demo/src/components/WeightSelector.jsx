@@ -54,48 +54,6 @@ export default function WeightSelector({
         </div>
       </div>
 
-      {/* 100% Stacked Distribution Bar */}
-      <div className="px-4 pt-3 pb-2 border-b border-[#edf4ef] space-y-2">
-        <div
-          className="h-2.5 w-full rounded-full overflow-hidden flex bg-[#edf4ef] border border-[#d6e5db]"
-          role="img"
-          aria-label="Thanh phân bổ trọng số 7 tiêu chí"
-        >
-          {CRITERIA_META.map((c) => {
-            const pct = normalizedPctMap[c.weightKey] || 0;
-            if (pct <= 0) return null;
-            return (
-              <div
-                key={c.id}
-                style={{ width: `${pct}%`, backgroundColor: c.color }}
-                title={`${c.id} ${c.name}: ${pct}%`}
-                className="h-full transition-all duration-200 border-r border-white/40 last:border-r-0"
-              />
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {CRITERIA_META.map((c) => {
-            const pct = normalizedPctMap[c.weightKey] || 0;
-            return (
-              <span
-                key={c.id}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#f4f8f5] border border-[#e3ede6] text-[10px] font-mono text-[#2c4237]"
-                title={c.name}
-              >
-                <span
-                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                  style={{ backgroundColor: c.color }}
-                />
-                <span>{c.shortLabel.split(' ')[0]}</span>
-                <strong className="text-[#13241c]">{pct}%</strong>
-              </span>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Sliders Only */}
       <div className="p-4 space-y-2">
         {CRITERIA_META.map((c) => {

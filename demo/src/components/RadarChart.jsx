@@ -65,13 +65,13 @@ export default function RadarChart({ mode = 'combo', combos = [], dishes = [] })
         pillLabel: `#${d.topsisRank} ${d.dish_name}`,
         colLabel: `#${d.topsisRank} ${d.dish_name}`,
         scores: {
-          price: Math.round((d.r?.price || 0) * 100),
-          wait: Math.round((d.r?.wait || 0) * 100),
-          cal: Math.round((d.r?.cal || 0) * 100),
-          taste: Math.round((d.r?.taste || 0) * 100),
-          rating: Math.round((d.r?.rating || 0) * 100),
-          popular: Math.round((d.r?.popular || 0) * 100),
-          portion: Math.round((d.r?.portion || 0) * 100),
+          price: Math.round((d.r?.r_price || 0) * 100),
+          wait: Math.round((d.r?.r_wait || 0) * 100),
+          cal: Math.round((d.r?.r_cal || 0) * 100),
+          taste: Math.round((d.r?.r_taste || 0) * 100),
+          rating: Math.round((d.r?.r_rating || 0) * 100),
+          popular: Math.round((d.r?.r_popular || 0) * 100),
+          portion: Math.round((d.r?.r_portion || 0) * 100),
         },
       }))
     : combos.map((cb) => ({
