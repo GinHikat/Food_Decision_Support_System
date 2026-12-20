@@ -669,6 +669,8 @@ export default function App() {
             <WeightSelector
               normWeights={matrixResult.normWeights}
               onChangeWeights={handleChangeWeights}
+              presets={QUICK_PRIORITIES}
+              activePresetId={config.priorityPreset}
             />
           </aside>
 

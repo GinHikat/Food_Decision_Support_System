@@ -9,6 +9,8 @@ import {
 export default function WeightSelector({
   normWeights,
   onChangeWeights,
+  presets = [],
+  activePresetId,
 }) {
   const normalizedPctMap = useMemo(() => {
     const raw = {};
@@ -53,6 +55,35 @@ export default function WeightSelector({
           </span>
         </div>
       </div>
+
+      {/* Quick Priority Presets (Table 4) */}
+      {presets.length > 0 && (
+        <div className="px-4 pt-3 pb-2.5 border-b border-[#edf4ef] space-y-2">
+          <div className="text-[11px] font-medium text-[#5c7266]">
+            Chọn nhanh chế độ ưu tiên (tự động đặt trọng số):
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {presets.map((p) => {
+              const isActive = activePresetId === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => onChangeWeights(p.weights, p.id)}
+                  title={p.desc}
+                  className={`text-left px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[#eaf5ef] border-[#1e6f50] text-[#14533a]'
+                      : 'bg-[#f8fbf9] border-[#dce7df] text-[#13241c] hover:border-[#9dc4ae]'
+                  }`}
+                >
+                  <span className="block text-[11px] font-semibold truncate">{p.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Sliders Only */}
       <div className="p-4 space-y-2">

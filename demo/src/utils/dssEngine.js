@@ -353,9 +353,6 @@ export function evaluateDecisionMatrix(menu, config) {
     if (!dish.is_available) {
       reasons.push('Hết hàng');
     }
-    if (dish.prep_time_min > config.maxWaitTime) {
-      reasons.push(`Chờ ${dish.prep_time_min}p > ${config.maxWaitTime}p`);
-    }
 
     const dishAllergens = parseList(dish.allergens);
     const matchedAllergens = dishAllergens.filter((a) => userAllergies.includes(a));
