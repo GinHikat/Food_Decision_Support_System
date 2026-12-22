@@ -1,0 +1,3 @@
+bg.jpg: "Interior of a restaurant (Unsplash)", CC0, via Wikimedia Commons
+https://commons.wikimedia.org/wiki/File:Interior_of_a_restaurant_(Unsplash).jpg
+Converted to grayscale and blurred.

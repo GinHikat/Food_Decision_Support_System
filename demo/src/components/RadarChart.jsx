@@ -18,30 +18,39 @@ const DISH_AXES = [
   { key: 'portion', label: 'G7 Khẩu phần', angleDeg: -90 + (360 / 7) * 6 },
 ];
 
+// Series colours (checked for colour-blind separation); line patterns are the backup cue.
 export const PALETTE_SLOTS = [
   {
-    stroke: '#1e6f50',
-    fill: 'rgba(30, 111, 80, 0.14)',
-    fillActive: 'rgba(30, 111, 80, 0.28)',
-    badgeBg: '#e6f4ed',
+    stroke: '#2a78d6',
+    ink: '#1c5cab',
+    dash: '0',
+    fill: 'rgba(42, 120, 214, 0.08)',
+    fillActive: 'rgba(42, 120, 214, 0.22)',
+    badgeBg: '#f4f4f4',
   },
   {
-    stroke: '#d97724',
-    fill: 'rgba(217, 119, 36, 0.13)',
-    fillActive: 'rgba(217, 119, 36, 0.26)',
-    badgeBg: '#fdf1e6',
+    stroke: '#eb6834',
+    ink: '#a8431a',
+    dash: '8 4',
+    fill: 'rgba(235, 104, 52, 0.08)',
+    fillActive: 'rgba(235, 104, 52, 0.22)',
+    badgeBg: '#f4f4f4',
   },
   {
-    stroke: '#1d6a8a',
-    fill: 'rgba(29, 106, 138, 0.13)',
-    fillActive: 'rgba(29, 106, 138, 0.26)',
-    badgeBg: '#e6f2f7',
+    stroke: '#1baf7a',
+    ink: '#0f7350',
+    dash: '2 3',
+    fill: 'rgba(27, 175, 122, 0.08)',
+    fillActive: 'rgba(27, 175, 122, 0.22)',
+    badgeBg: '#f4f4f4',
   },
   {
-    stroke: '#7c3a6b',
-    fill: 'rgba(124, 58, 107, 0.13)',
-    fillActive: 'rgba(124, 58, 107, 0.26)',
-    badgeBg: '#f5ecf3',
+    stroke: '#4a3aa7',
+    ink: '#4a3aa7',
+    dash: '10 3 2 3',
+    fill: 'rgba(74, 58, 167, 0.08)',
+    fillActive: 'rgba(74, 58, 167, 0.22)',
+    badgeBg: '#f4f4f4',
   },
 ];
 
@@ -85,14 +94,15 @@ export default function RadarChart({ mode = 'combo', combos = [], dishes = [] })
   const cx = size / 2;
   const cy = size / 2;
   const maxRadius = 102;
-  const levels = [20, 40, 60, 80, 100];
+  // Outermost first: its fill would otherwise paint over the inner rings.
+  const levels = [100, 80, 60, 40, 20];
 
   if (!items || items.length === 0) {
     return (
-      <div className="py-8 text-center text-xs text-[#6b8075]">
+      <div className="py-8 text-center text-xs text-ink-3">
         {isDishMode
-          ? 'Tích chọn 1–4 món ăn trong mục Gợi Ý Theo Món Lẻ bên dưới để so sánh trên Biểu đồ Radar G1–G7.'
-          : 'Tích chọn 1–4 combo trong danh sách xếp hạng ở trên để so sánh trên Biểu đồ Radar K1–K5.'}
+          ? 'Chọn 1–4 món trong bảng xếp hạng món lẻ ở trên để so sánh trên radar G1–G7.'
+          : 'Chọn 1–4 combo trong bảng xếp hạng ở trên để so sánh trên radar K1–K5.'}
       </div>
     );
   }
@@ -111,13 +121,15 @@ export default function RadarChart({ mode = 'combo', combos = [], dishes = [] })
               type="button"
               onMouseEnter={() => setHoveredId(item.id)}
               onMouseLeave={() => setHoveredId(null)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-opacity cursor-pointer ${
+              onFocus={() => setHoveredId(item.id)}
+              onBlur={() => setHoveredId(null)}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-opacity cursor-pointer ${
                 isDimmed ? 'opacity-40' : 'opacity-100'
               }`}
               style={{
-                borderColor: isFocused ? st.stroke : '#dce7df',
+                borderColor: isFocused ? st.stroke : 'var(--color-line)',
                 backgroundColor: isFocused ? st.badgeBg : '#ffffff',
-                color: '#13241c',
+                color: 'var(--color-ink)',
               }}
             >
               <span
@@ -132,7 +144,7 @@ export default function RadarChart({ mode = 'combo', combos = [], dishes = [] })
 
       {/* SVG Radar */}
       <svg
-        viewBox={`0 0 ${size} ${size}`}
+        viewBox={`0 36 ${size} 256`}
         className="w-full max-w-[340px] h-auto overflow-visible"
         role="img"
         aria-label={
@@ -151,16 +163,16 @@ export default function RadarChart({ mode = 'combo', combos = [], dishes = [] })
             <g key={lvl}>
               <polygon
                 points={pts}
-                fill={lvl === 100 ? '#f8fbf9' : 'none'}
-                stroke={lvl === 100 ? '#c4d7ca' : '#dce7df'}
+                fill={lvl === 100 ? 'var(--color-panel)' : 'none'}
+                stroke={lvl === 100 ? 'var(--color-ring)' : 'var(--color-line-strong)'}
                 strokeWidth={lvl === 100 ? '1.1' : '0.85'}
                 strokeDasharray={lvl === 100 ? undefined : '3,3'}
               />
               <text
                 x={cx + 4}
                 y={cy - r + 9}
-                fontSize="8.5"
-                fill="#6b8075"
+                fontSize="9.5"
+                fill="var(--color-ink-3)"
                 fontFamily="JetBrains Mono, monospace"
               >
                 {lvl}
@@ -178,14 +190,14 @@ export default function RadarChart({ mode = 'combo', combos = [], dishes = [] })
 
           return (
             <g key={ax.key}>
-              <line x1={cx} y1={cy} x2={end.x} y2={end.y} stroke="#cfe0d4" strokeWidth="1" />
+              <line x1={cx} y1={cy} x2={end.x} y2={end.y} stroke="var(--color-line-strong)" strokeWidth="1" />
               <text
                 x={labelPos.x}
                 y={labelPos.y + 4}
                 textAnchor={textAnchor}
                 fontSize="10.5"
                 fontWeight="600"
-                fill="#13241c"
+                fill="var(--color-ink)"
               >
                 {ax.label}
               </text>
@@ -220,6 +232,7 @@ export default function RadarChart({ mode = 'combo', combos = [], dishes = [] })
                 stroke={st.stroke}
                 strokeWidth={isFocused ? '2.4' : '1.8'}
                 strokeLinejoin="round"
+                strokeDasharray={st.dash}
               />
               {points.map((p, aIdx) => (
                 <g key={axes[aIdx].key}>
@@ -239,7 +252,7 @@ export default function RadarChart({ mode = 'combo', combos = [], dishes = [] })
                       fontSize="10"
                       fontWeight="700"
                       fontFamily="JetBrains Mono, monospace"
-                      fill={st.stroke}
+                      fill={st.ink}
                     >
                       {item.scores[axes[aIdx].key]}
                     </text>
@@ -252,16 +265,16 @@ export default function RadarChart({ mode = 'combo', combos = [], dishes = [] })
       </svg>
 
       {/* Numeric Radar Table */}
-      <div className="w-full mt-3 overflow-x-auto">
-        <table className="w-full text-[11px] border-collapse tabular-nums">
+      <div role="region" aria-label="Điểm từng trục" tabIndex={0} className="w-full mt-3 overflow-x-auto">
+        <table className="w-full text-xs border-collapse tabular-nums">
           <thead>
-            <tr className="border-b border-[#dce7df] text-[#6b8075]">
+            <tr className="border-b border-line text-ink-3">
               <th className="py-1.5 text-left font-medium">Trục đánh giá</th>
               {items.map((item, idx) => (
                 <th
                   key={item.id}
-                  className="py-1.5 text-right font-semibold max-w-[110px] truncate"
-                  style={{ color: PALETTE_SLOTS[idx % PALETTE_SLOTS.length].stroke }}
+                  className="py-1.5 pl-4 text-right align-bottom font-semibold"
+                  style={{ color: PALETTE_SLOTS[idx % PALETTE_SLOTS.length].ink }}
                   title={item.colLabel}
                 >
                   {item.colLabel}
@@ -271,10 +284,10 @@ export default function RadarChart({ mode = 'combo', combos = [], dishes = [] })
           </thead>
           <tbody>
             {axes.map((ax) => (
-              <tr key={ax.key} className="border-b border-[#edf4ef]">
-                <td className="py-1 text-[#475c51]">{ax.label}</td>
+              <tr key={ax.key} className="border-b border-mist">
+                <td className="py-1 text-ink-2 whitespace-nowrap">{ax.label}</td>
                 {items.map((item) => (
-                  <td key={item.id} className="py-1 text-right font-mono text-[#13241c]">
+                  <td key={item.id} className="py-1 pl-4 text-right font-mono text-ink">
                     {item.scores[ax.key]}
                   </td>
                 ))}

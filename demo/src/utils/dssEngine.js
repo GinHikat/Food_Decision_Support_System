@@ -52,7 +52,7 @@ export const CRITERIA_META = [
     shortLabel: 'G1 Giá',
     name: 'Phù hợp Giá tiền',
     type: 'Giá (Slide 81)',
-    color: '#1e6f50',
+    color: 'var(--color-brand)',
     formula: 'p_i ≤ B: 1 - 0.5(p_i/B); p_i > B: 0.5(B/p_i) với B = Budget/Người',
   },
   {
@@ -62,7 +62,7 @@ export const CRITERIA_META = [
     shortLabel: 'G2 Chờ',
     name: 'Thời gian chờ',
     type: 'Giá (Slide 81)',
-    color: '#1d6a8a',
+    color: 'var(--color-brand)',
     formula: 'max(0, 1 - prep_time / max_wait_time)',
   },
   {
@@ -72,7 +72,7 @@ export const CRITERIA_META = [
     shortLabel: 'G3 Calo',
     name: 'Cân bằng Calo',
     type: 'Không đơn điệu (Slide 82)',
-    color: '#2e8b57',
+    color: 'var(--color-brand)',
     formula: 'exp(-(kcal_per_person - x_0)² / (2σ²)), σ = 220 kcal',
   },
   {
@@ -82,7 +82,7 @@ export const CRITERIA_META = [
     shortLabel: 'G4 Gu',
     name: 'Khẩu vị & Ẩm thực',
     type: 'Định tính (Slide 82)',
-    color: '#d97724',
+    color: 'var(--color-brand)',
     formula: '0.50 + 0.35(Hợp ẩm thực) + 0.15(Hợp gu) - 0.40(Chứa món ghét)',
   },
   {
@@ -92,7 +92,7 @@ export const CRITERIA_META = [
     shortLabel: 'G5 Sao',
     name: 'Đánh giá (Rating)',
     type: 'Lợi ích (Slide 81)',
-    color: '#b45309',
+    color: 'var(--color-brand)',
     formula: '(rating - 3.5) / (5.0 - 3.5)',
   },
   {
@@ -102,7 +102,7 @@ export const CRITERIA_META = [
     shortLabel: 'G6 Bán',
     name: 'Độ phổ biến (Best-seller)',
     type: 'Lợi ích (Slide 81)',
-    color: '#7c3a6b',
+    color: 'var(--color-brand)',
     formula: 'units_sold / max(units_sold)',
   },
   {
@@ -112,7 +112,7 @@ export const CRITERIA_META = [
     shortLabel: 'G7 Phần',
     name: 'Phù hợp Khẩu phần',
     type: 'Tỷ lệ khẩu phần',
-    color: '#475c51',
+    color: 'var(--color-brand)',
     formula: 'serving_size ≤ party_size ? 1.0 : party_size / serving_size',
   },
 ];
@@ -124,7 +124,7 @@ export const COMBO_CRITERIA_META = [
     shortLabel: 'K1 Giá',
     name: 'Hiệu quả Chi phí',
     type: 'Giá (Slide 81)',
-    color: '#1e6f50',
+    color: 'var(--color-brand)',
     formula: '1 - 0.5 * (Σp_i / Budget_total)',
   },
   {
@@ -133,7 +133,7 @@ export const COMBO_CRITERIA_META = [
     shortLabel: 'K2 Calo',
     name: 'Cân bằng Calo bữa ăn',
     type: 'Không đơn điệu (Slide 82)',
-    color: '#2e8b57',
+    color: 'var(--color-brand)',
     formula: 'exp(-(Σkcal_i/P - x_0)² / (2σ²))',
   },
   {
@@ -142,7 +142,7 @@ export const COMBO_CRITERIA_META = [
     shortLabel: 'K3 Chất lượng',
     name: 'Chất lượng TB (Tầng 1)',
     type: 'Lợi ích (Slide 81)',
-    color: '#d97724',
+    color: 'var(--color-brand)',
     formula: 'mean(C_i* của các món trong combo)',
   },
   {
@@ -151,7 +151,7 @@ export const COMBO_CRITERIA_META = [
     shortLabel: 'K4 Đa dạng',
     name: 'Cấu trúc & Hợp gu ẩm thực',
     type: 'Lợi ích (Slide 81)',
-    color: '#1d6a8a',
+    color: 'var(--color-brand)',
     formula: '0.55*(|Cat|/4) + 0.45*(Tỷ lệ khớp favorite_cuisines hoặc |Cuisine|/|S|)',
   },
   {
@@ -160,7 +160,7 @@ export const COMBO_CRITERIA_META = [
     shortLabel: 'K5 Phổ biến',
     name: 'Độ phổ biến (Best-seller)',
     type: 'Lợi ích (Slide 81)',
-    color: '#7c3a6b',
+    color: 'var(--color-brand)',
     formula: 'mean(r_i6 của các món trong combo)',
   },
 ];

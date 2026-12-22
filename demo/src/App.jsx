@@ -15,8 +15,8 @@ import {
   Minus,
   Plus,
   RotateCcw,
-  ShieldAlert,
   Sparkles,
+  SlidersHorizontal,
   Star,
   Table2,
   TrendingUp,
@@ -29,6 +29,7 @@ import RadarChart, { PALETTE_SLOTS } from './components/RadarChart';
 import DecisionTable from './components/DecisionTable';
 import RestaurantMenuModal from './components/RestaurantMenuModal';
 import ScenarioDetailModal from './components/ScenarioDetailModal';
+import Segmented from './components/Segmented';
 import WeightSelector from './components/WeightSelector';
 import {
   ALLERGEN_OPTIONS,
@@ -40,6 +41,7 @@ import {
   evaluateDecisionMatrix,
   generateAndRankCombos,
 } from './utils/dssEngine';
+import { labelOf } from './utils/labels';
 
 const QUICK_SCENARIOS = [
   { id: 'S001', label: 'Cặp đôi ăn tối · $65' },
@@ -87,12 +89,12 @@ const QUICK_PRIORITIES = [
   },
 ];
 
-const CATEGORY_SHORT = {
-  Appetizer: 'Khai vị',
-  'Main Course': 'Món chính',
-  Beverage: 'Đồ uống',
-  Dessert: 'Tráng miệng',
-};
+const STEPS = [
+  { label: 'Bữa ăn', title: 'Hôm nay bạn đi ăn thế nào?', hint: 'Số người, ngân sách và thời gian của bữa này.' },
+  { label: 'Ràng buộc', title: 'Có gì cần tránh?', hint: 'Dị ứng bị loại cứng; ẩm thực yêu thích được cộng điểm.' },
+  { label: 'Ưu tiên', title: 'Điều gì quan trọng nhất?', hint: 'Chọn một chế độ hoặc tự chỉnh trọng số, tổng luôn bằng 100%.' },
+  { label: 'Kết quả' },
+];
 
 const DEFAULT_CONFIG = {
   sessionId: 'CUSTOM',
@@ -116,23 +118,11 @@ function mapPriorityToPreset(priority) {
   return QUICK_PRIORITIES[3];
 }
 
-function formatFriendlySessionLabel(s) {
-  const mealMap = { Breakfast: 'Sáng', Lunch: 'Trưa', Dinner: 'Tối', Snack: 'Ăn nhẹ' };
-  const dietMap = {
-    Normal: 'Bình thường',
-    Veg: 'Ăn chay',
-    Vegan: 'Thuần chay',
-    Diet: 'Ăn kiêng',
-    'Meat Lover': 'Thích thịt',
-    'Spicy Lover': 'Thích cay',
-  };
-  return `${s.session_id} · ${s.party_size} người · Bữa ${mealMap[s.meal_type] || s.meal_type} · $${s.budget_limit} · ${dietMap[s.dietary_preference] || s.dietary_preference}`;
-}
-
 export default function App() {
   const [config, setConfig] = useState(DEFAULT_CONFIG);
-  const [workspaceTab, setWorkspaceTab] = useState('recommend'); // 'recommend' | 'inspector'
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(true);
+  const [workspaceTab, setWorkspaceTab] = useState('inspector'); // 'recommend' | 'inspector'
+  const [step, setStep] = useState(0); // index into STEPS
+  const [showPrefs, setShowPrefs] = useState(false); // settings panel beside the results
   const [showMenuModal, setShowMenuModal] = useState(false);
   const [detailComboId, setDetailComboId] = useState(null);
   const [comboSort, setComboSort] = useState('topsis'); // 'topsis' | 'cost' | 'rating' | 'popular'
@@ -333,6 +323,13 @@ export default function App() {
     (config.dietaryPreference !== 'Normal' ? 1 : 0) +
     (config.dislikedIng.trim() ? 1 : 0);
 
+  const sidePrefs = step === 3 && showPrefs;
+  const stepSummary = [
+    `${config.partySize} người · $${config.budgetLimit}`,
+    `${config.allergies.length} dị ứng · ${config.favoriteCuisines.length} ẩm thực`,
+    QUICK_PRIORITIES.find((p) => p.id === config.priorityPreset)?.label ?? 'Tự chỉnh',
+    `${comboResult.totalFeasible} combo`,
+  ];
   const visibleCombos = showAllCombos ? sortedCombos : sortedCombos.slice(0, 15);
   const filteredDishes = useMemo(() => {
     if (dishCategoryFilter === 'all') return matrixResult.valid;
@@ -342,86 +339,100 @@ export default function App() {
   const { excludeReasonSummary } = matrixResult;
 
   return (
-    <div className="min-h-screen bg-[#f4f8f5] text-[#13241c]">
+    <div className="min-h-screen lg:h-screen lg:flex lg:flex-col text-ink">
       {/* Header */}
-      <header className="border-b border-[#dce7df] bg-white sticky top-0 z-30">
-        <div className="max-w-[1540px] mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="flex flex-col gap-0.5">
-            <h1 className="flex items-baseline gap-0 text-2xl sm:text-[26px] font-bold tracking-[-0.03em] leading-none">
-              <span className="text-[#13241c]">Menu</span>
-              <span className="font-mono font-semibold text-[#1e6f50]">-DSS</span>
-              <span className="ml-1 w-1.5 h-1.5 rounded-full bg-[#d97724] self-center" aria-hidden="true" />
-            </h1>
-            <p className="text-xs font-medium text-[#5c7266] tracking-[0.01em]">
-              Hệ hỗ trợ ra quyết định thực đơn nhà hàng
-            </p>
-          </div>
+      <header className="shrink-0 bg-white border-b border-line px-4 lg:px-5 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <h1 className="text-xl font-bold tracking-[-0.02em] whitespace-nowrap" title="Hệ hỗ trợ ra quyết định thực đơn nhà hàng">
+          Menu-DSS
+        </h1>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowMenuModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1e6f50] hover:bg-[#16593f] text-white text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              Thực đơn ({dssData.menu.length} món)
-            </button>
-          </div>
-        </div>
-
-        {/* Quick Scenario Strip */}
-        <div className="border-t border-[#edf4ef] bg-[#f8fbf9]">
-          <div className="max-w-[1540px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-[#6b8075] mr-1">Kịch bản nhanh:</span>
-            {QUICK_SCENARIOS.map((qs) => {
-              const isActive = config.sessionId === qs.id;
-              return (
+        <nav aria-label="Các bước" className="order-last w-full lg:order-none lg:w-auto lg:flex-1">
+          <ol className="flex lg:justify-center gap-1 overflow-x-auto">
+            {STEPS.map((st, i) => (
+              <li key={st.label} className="shrink-0">
                 <button
-                  key={qs.id}
                   type="button"
-                  onClick={() => handleLoadSession(qs.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[#1e6f50] text-white border-[#1e6f50]'
-                      : 'bg-white text-[#2c4237] border-[#dce7df] hover:border-[#1e6f50]'
+                  aria-current={step === i ? 'step' : undefined}
+                  onClick={() => setStep(i)}
+                  className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-left cursor-pointer transition-colors ${
+                    step === i ? 'bg-brand text-white' : 'text-ink hover:bg-mist'
                   }`}
                 >
-                  {qs.label}
+                  <span className="text-lg font-bold leading-none">{i + 1}</span>
+                  <span className="leading-tight">
+                    <span className="block text-xs font-semibold">{st.label}</span>
+                    <span className={`block text-[11px] ${step === i ? 'text-white/85' : 'text-ink-3'}`}>
+                      {stepSummary[i]}
+                    </span>
+                  </span>
                 </button>
-              );
-            })}
-          </div>
+              </li>
+            ))}
+          </ol>
+        </nav>
+
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowMenuModal(true)}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap min-h-9 px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>
+              Thực đơn<span className="hidden sm:inline"> ({dssData.menu.length} món)</span>
+            </span>
+          </button>
         </div>
       </header>
 
-      <main className="max-w-[1540px] mx-auto px-4 sm:px-6 py-5">
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* LEFT SIDEBAR: STEP 1 (CONTEXT & CONSTRAINTS) + STEP 2 (WEIGHTS) */}
-          <aside className="xl:col-span-4 space-y-4">
-            {/* Card 1: Constraints & Context */}
-            <section className="bg-white border border-[#dce7df] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(19,36,28,0.03)]">
-              <div className="px-4 py-3 border-b border-[#dce7df] bg-[#f8fbf9] flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-xs font-bold uppercase tracking-wide text-[#13241c]">
-                    Ngữ cảnh & Ràng buộc cứng (HỘI)
-                  </h2>
-                  <p className="text-[11px] text-[#6b8075]">
-                    Lọc món không đạt trước khi tính điểm TOPSIS
-                  </p>
-                </div>
-                {activeFilterCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#fdf1e6] border border-[#f5d3b3] text-[10px] font-mono font-semibold text-[#d97724]">
-                    {activeFilterCount} bộ lọc
-                  </span>
-                )}
-              </div>
+      <main
+        className={`lg:flex-1 lg:min-h-0 p-4 lg:p-5 ${
+          step === 3 ? 'flex flex-col md:flex-row gap-4' : 'lg:overflow-y-auto'
+        }`}
+      >
+        <div
+          id="bang-lua-chon"
+          role={sidePrefs ? 'region' : undefined}
+          aria-label={sidePrefs ? 'Đổi lựa chọn' : undefined}
+          tabIndex={sidePrefs ? 0 : undefined}
+          hidden={step === 3 && !showPrefs}
+          className={
+            sidePrefs
+              ? 'prefs-side shrink-0 md:w-[240px] md:self-start lg:self-auto lg:w-[280px] xl:w-[340px] lg:overflow-y-auto bg-white border border-line rounded-xl'
+              : 'wizard w-full max-w-3xl mx-auto self-start bg-white border border-line rounded-2xl shadow-xl'
+          }
+        >
+            <div className="px-6 pt-5 pb-4 border-b border-line" hidden={sidePrefs}>
+              <h2 className="text-2xl font-bold tracking-[-0.02em] text-ink">{STEPS[step].title}</h2>
+              <p className="mt-1 text-sm text-ink-3">{STEPS[step].hint}</p>
+            </div>
 
-              <div className="p-4 space-y-3.5">
+            <div className={sidePrefs ? 'p-4 border-b border-line' : 'p-6'} hidden={!sidePrefs && step !== 0}>
+              <div role="group" aria-label="Kịch bản nhanh" className="flex flex-wrap items-center gap-2 mb-6">
+                <span className="text-sm text-ink-3 mr-1">Chọn nhanh:</span>
+                {QUICK_SCENARIOS.map((qs) => {
+                  const isActive = config.sessionId === qs.id;
+                  return (
+                    <button
+                      key={qs.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => handleLoadSession(qs.id)}
+                      className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                        isActive ? 'bg-brand text-white' : 'bg-mist text-ink hover:bg-brand-line'
+                      }`}
+                    >
+                      {qs.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="space-y-5">
                 {/* Party size & Budget */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="bg-[#f8fbf9] border border-[#dce7df] rounded-lg px-3 py-2 flex items-center justify-between">
-                    <span className="text-xs text-[#475c51] flex items-center gap-1.5 font-medium">
-                      <Users className="w-3.5 h-3.5 text-[#1e6f50]" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <div className="py-1 flex items-center justify-between">
+                    <span className="text-xs text-ink-2 flex items-center gap-1.5 font-medium">
+                      <Users className="w-3.5 h-3.5 text-brand" />
                       Số người
                     </span>
                     <div className="flex items-center gap-2">
@@ -434,7 +445,7 @@ export default function App() {
                             partySize: Math.max(1, p.partySize - 1),
                           }))
                         }
-                        className="w-6 h-6 rounded bg-white border border-[#cfe0d4] hover:bg-[#edf4ef] flex items-center justify-center cursor-pointer"
+                        className="w-7 pointer-coarse:w-11 rounded bg-white border border-line-strong hover:bg-mist flex items-center justify-center cursor-pointer"
                         aria-label="Giảm số người"
                       >
                         <Minus className="w-3 h-3" />
@@ -451,7 +462,7 @@ export default function App() {
                             partySize: Math.min(10, p.partySize + 1),
                           }))
                         }
-                        className="w-6 h-6 rounded bg-white border border-[#cfe0d4] hover:bg-[#edf4ef] flex items-center justify-center cursor-pointer"
+                        className="w-7 pointer-coarse:w-11 rounded bg-white border border-line-strong hover:bg-mist flex items-center justify-center cursor-pointer"
                         aria-label="Tăng số người"
                       >
                         <Plus className="w-3 h-3" />
@@ -459,21 +470,23 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="bg-[#f8fbf9] border border-[#dce7df] rounded-lg px-3 py-2">
-                    <div className="flex items-center justify-between text-[11px] mb-1">
-                      <span className="text-[#475c51] flex items-center gap-1 font-medium">
-                        <Wallet className="w-3.5 h-3.5 text-[#d97724]" />
+                  <div className="py-1">
+                    <div className="flex items-center justify-between gap-1 whitespace-nowrap text-xs mb-1">
+                      <span className="text-ink-2 flex items-center gap-1 font-medium">
+                        <Wallet className="w-3.5 h-3.5 text-amber" />
                         Ngân sách
                       </span>
-                      <span className="font-mono font-bold text-[#13241c] tabular-nums">
+                      <span className="font-mono font-bold text-ink tabular-nums">
                         ${config.budgetLimit}{' '}
-                        <span className="text-[10px] font-normal text-[#6b8075]">
+                        <span className="text-[11px] font-normal text-ink-3">
                           (${matrixResult.budgetPerPerson}/ng)
                         </span>
                       </span>
                     </div>
                     <input
                       type="range"
+                      aria-label="Ngân sách"
+                      aria-valuetext={`$${config.budgetLimit}`}
                       min={10}
                       max={220}
                       step={5}
@@ -493,8 +506,9 @@ export default function App() {
                 {/* Meal type, Dietary, Max Wait */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] text-[#5c7266] mb-1">Loại bữa</label>
+                    <label htmlFor="meal-type" className="block text-xs text-ink-3 mb-1">Loại bữa</label>
                     <select
+                      id="meal-type"
                       value={config.mealType}
                       onChange={(e) =>
                         setConfig((p) => ({
@@ -503,7 +517,7 @@ export default function App() {
                           mealType: e.target.value,
                         }))
                       }
-                      className="w-full rounded-md border border-[#cfe0d4] bg-[#f8fbf9] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1e6f50]"
+                      className="w-full rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-xs"
                     >
                       {MEAL_TYPE_OPTIONS.map((m) => (
                         <option key={m.value} value={m.value}>
@@ -513,8 +527,9 @@ export default function App() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-[#5c7266] mb-1">Chế độ ăn</label>
+                    <label htmlFor="diet" className="block text-xs text-ink-3 mb-1">Chế độ ăn</label>
                     <select
+                      id="diet"
                       value={config.dietaryPreference}
                       onChange={(e) =>
                         setConfig((p) => ({
@@ -523,7 +538,7 @@ export default function App() {
                           dietaryPreference: e.target.value,
                         }))
                       }
-                      className="w-full rounded-md border border-[#cfe0d4] bg-[#f8fbf9] px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#1e6f50]"
+                      className="w-full rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-xs"
                     >
                       {DIETARY_OPTIONS.map((d) => (
                         <option key={d.value} value={d.value}>
@@ -532,21 +547,27 @@ export default function App() {
                       ))}
                     </select>
                   </div>
+                  <p className="col-span-2 text-xs text-ink-3">
+                    Mục tiêu năng lượng x₀ ={' '}
+                    <span className="font-mono text-ink">{matrixResult.targetKcal} kcal</span>/người
+                  </p>
                 </div>
 
-                <div className="bg-[#f8fbf9] border border-[#dce7df] rounded-lg px-3 py-2">
-                  <div className="flex justify-between text-[11px] mb-1">
-                    <span className="text-[#475c51] flex items-center gap-1 font-medium">
-                      <Clock className="w-3.5 h-3.5 text-[#1d6a8a]" />
+                <div className="py-1">
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="text-ink-2 flex items-center gap-1 font-medium">
+                      <Clock className="w-3.5 h-3.5 text-sea" />
                       Thời gian chờ tối đa
                     </span>
-                    <span className="font-mono font-semibold text-[#13241c]">
-                      {config.maxWaitTime} phút · x₀ = {matrixResult.targetKcal} kcal
+                    <span className="font-mono font-semibold text-ink">
+                      {config.maxWaitTime} phút
                     </span>
                   </div>
                   <input
                     type="range"
-                    min={5}
+                    aria-label="Thời gian chờ tối đa"
+                      aria-valuetext={`${config.maxWaitTime} phút`}
+                      min={5}
                     max={30}
                     step={1}
                     value={config.maxWaitTime}
@@ -560,27 +581,13 @@ export default function App() {
                     className="dss-slider"
                   />
                 </div>
+              </div>
+            </div>
 
-                {/* Collapsible Allergies & Preferences */}
-                <div className="pt-2 border-t border-[#edf4ef]">
-                  <button
-                    type="button"
-                    onClick={() => setShowAdvancedFilters((v) => !v)}
-                    className="w-full flex items-center justify-between text-xs font-semibold text-[#13241c] cursor-pointer"
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <ShieldAlert className="w-3.5 h-3.5 text-[#d97724]" />
-                      Dị ứng, Ẩm thực & Nguyên liệu kiêng
-                    </span>
-                    <span className="text-[11px] font-normal text-[#1e6f50]">
-                      {showAdvancedFilters ? 'Thu gọn' : 'Mở rộng'}
-                    </span>
-                  </button>
-
-                  {showAdvancedFilters && (
-                    <div className="mt-3 space-y-3">
+            <div className={sidePrefs ? 'p-4 border-b border-line' : 'p-6'} hidden={!sidePrefs && step !== 1}>
+              <div className="space-y-5">
                       <div>
-                        <span className="block text-[11px] text-[#5c7266] mb-1">
+                        <span className="block text-xs text-ink-3 mb-1">
                           Dị ứng (Loại cứng HỘI):
                         </span>
                         <div className="flex flex-wrap gap-1">
@@ -590,14 +597,15 @@ export default function App() {
                               <button
                                 key={al}
                                 type="button"
+                                aria-pressed={active}
                                 onClick={() => toggleAllergy(al)}
-                                className={`px-2 py-0.5 rounded text-[11px] font-medium border cursor-pointer transition-colors ${
+                                className={`px-2 py-0.5 rounded text-xs font-medium border cursor-pointer transition-colors ${
                                   active
-                                    ? 'bg-[#d97724] text-white border-[#d97724]'
-                                    : 'bg-[#f8fbf9] text-[#475c51] border-[#d5e3d9] hover:border-[#d97724]'
+                                    ? 'bg-amber-ink text-white border-amber-ink'
+                                    : 'bg-panel text-ink-2 border-line-strong hover:border-amber'
                                 }`}
                               >
-                                {al}
+                                {labelOf(al)}
                               </button>
                             );
                           })}
@@ -605,7 +613,7 @@ export default function App() {
                       </div>
 
                       <div>
-                        <span className="block text-[11px] text-[#5c7266] mb-1">
+                        <span className="block text-xs text-ink-3 mb-1">
                           Ẩm thực yêu thích (Cộng điểm G4):
                         </span>
                         <div className="flex flex-wrap gap-1">
@@ -615,14 +623,15 @@ export default function App() {
                               <button
                                 key={cu}
                                 type="button"
+                                aria-pressed={active}
                                 onClick={() => toggleCuisine(cu)}
-                                className={`px-2 py-0.5 rounded text-[11px] font-medium border cursor-pointer transition-colors ${
+                                className={`px-2 py-0.5 rounded text-xs font-medium border cursor-pointer transition-colors ${
                                   active
-                                    ? 'bg-[#1e6f50] text-white border-[#1e6f50]'
-                                    : 'bg-[#f8fbf9] text-[#475c51] border-[#d5e3d9] hover:border-[#1e6f50]'
+                                    ? 'bg-brand text-white border-brand'
+                                    : 'bg-panel text-ink-2 border-line-strong hover:border-brand'
                                 }`}
                               >
-                                {cu}
+                                {labelOf(cu)}
                               </button>
                             );
                           })}
@@ -632,6 +641,7 @@ export default function App() {
                       <div className="space-y-1.5">
                         <input
                           type="text"
+                          aria-label="Nguyên liệu không thích"
                           placeholder="Nguyên liệu không thích (vd: mushrooms, garlic)"
                           value={config.dislikedIng}
                           onChange={(e) =>
@@ -641,9 +651,9 @@ export default function App() {
                               dislikedIng: e.target.value,
                             }))
                           }
-                          className="w-full rounded-md border border-[#cfe0d4] bg-[#f8fbf9] px-2.5 py-1.5 text-xs placeholder-[#7d9387] focus:outline-none focus:border-[#1e6f50]"
+                          className="w-full rounded-md border border-line-strong bg-panel px-2.5 py-1.5 text-xs placeholder-ink-3"
                         />
-                        <label className="flex items-center gap-2 text-[11px] text-[#475c51] cursor-pointer select-none">
+                        <label className="flex items-center gap-2 text-xs text-ink-2 cursor-pointer select-none">
                           <input
                             type="checkbox"
                             checked={config.strictDisliked}
@@ -654,103 +664,126 @@ export default function App() {
                                 strictDisliked: e.target.checked,
                               }))
                             }
-                            style={{ accentColor: '#d97724' }}
+                            style={{ accentColor: 'var(--color-amber-ink)' }}
                           />
                           <span>Loại cứng món chứa nguyên liệu không thích (thay vì chỉ trừ điểm G4)</span>
                         </label>
                       </div>
                     </div>
-                  )}
-                </div>
-              </div>
-            </section>
+            </div>
 
-            {/* Card 2: Weight Selector */}
-            <WeightSelector
+            <div className="px-2 py-1" hidden={!sidePrefs && step !== 2}>
+              <WeightSelector
               normWeights={matrixResult.normWeights}
               onChangeWeights={handleChangeWeights}
               presets={QUICK_PRIORITIES}
               activePresetId={config.priorityPreset}
             />
-          </aside>
+            </div>
+
+            <div className="px-6 py-4 border-t border-line flex flex-wrap items-center gap-3" hidden={sidePrefs}>
+              <p role="status" className="text-sm text-ink-2 mr-auto">
+                <strong className="text-ink">{matrixResult.valid.length}</strong>/{dssData.menu.length} món đạt ·{' '}
+                <strong className="text-ink">{comboResult.totalFeasible}</strong> combo
+                {comboResult.combos[0] && (
+                  <span className="block text-xs text-ink-3">
+                    Đang dẫn đầu: {comboResult.combos[0].items.map((d) => d.dish_name).join(' + ')} · $
+                    {comboResult.combos[0].totalCost.toFixed(2)}
+                  </span>
+                )}
+              </p>
+              {step > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setStep(step - 1)}
+                  className="px-4 py-2 rounded-lg border border-line-strong text-sm font-semibold text-ink hover:bg-mist cursor-pointer"
+                >
+                  Quay lại
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setStep(step + 1)}
+                className="px-5 py-2 rounded-lg bg-brand hover:bg-brand-dark text-white text-sm font-semibold cursor-pointer"
+              >
+                {step === 2 ? 'Xem kết quả' : 'Tiếp tục'}
+              </button>
+            </div>
+          </div>
 
           {/* RIGHT WORKSPACE: FUNNEL SUMMARY + PRIMARY TABS */}
-          <div className="xl:col-span-8 space-y-4">
+          <div id="ket-qua" hidden={step !== 3} className="flex-1 lg:h-full min-w-0 flex flex-col gap-4 lg:overflow-y-auto [&>*]:shrink-0">
             {/* 3-Step DSS Pipeline Funnel Summary */}
-            <section className="bg-white border border-[#dce7df] rounded-xl p-3.5 shadow-[0_1px_2px_rgba(19,36,28,0.03)]">
+            <section className="bg-white border border-line rounded-xl p-3">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#f4f8f5] border border-[#dce7df] font-medium text-[#13241c]">
-                    <Utensils className="w-3.5 h-3.5 text-[#1e6f50]" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-canvas border border-line font-medium text-ink">
+                    <Utensils className="w-3.5 h-3.5 text-brand" />
                     Thực đơn: <strong>{dssData.menu.length}</strong> món
                   </span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#8ba194]" />
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#eaf5ef] border border-[#cde4d6] font-medium text-[#14533a]">
+                  <ArrowRight className="w-3.5 h-3.5 text-ink-3" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-tint border border-brand-line font-medium text-brand-dark">
                     <Filter className="w-3.5 h-3.5" />
                     Đạt HỘI: <strong>{matrixResult.valid.length}</strong> món
                   </span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#8ba194]" />
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#edf4ef] border border-[#cfe0d4] font-medium text-[#1e6f50]">
+                  <ArrowRight className="w-3.5 h-3.5 text-ink-3" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-mist border border-line-strong font-medium text-brand" role="status">
                     <Sparkles className="w-3.5 h-3.5" />
                     Tổ hợp khả thi: <strong>{comboResult.totalFeasible}</strong> combo
                   </span>
                 </div>
 
                 {/* Primary View Switcher */}
-                <div className="flex items-center gap-1 bg-[#edf4ef] p-1 rounded-lg border border-[#d6e5db] self-start md:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => setWorkspaceTab('inspector')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                      workspaceTab === 'inspector'
-                        ? 'bg-[#1e6f50] text-white'
-                        : 'text-[#475c51] hover:text-[#13241c]'
-                    }`}
-                  >
-                    <Table2 className="w-3.5 h-3.5" />
-                    Bảng Quyết định
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWorkspaceTab('recommend')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                      workspaceTab === 'recommend'
-                        ? 'bg-[#1e6f50] text-white'
-                        : 'text-[#475c51] hover:text-[#13241c]'
-                    }`}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Xếp hạng
-                  </button>
+                <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-expanded={showPrefs}
+                  aria-controls="bang-lua-chon"
+                  onClick={() => setShowPrefs((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line-strong bg-white text-xs font-semibold text-ink hover:bg-mist cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                  {showPrefs ? 'Ẩn lựa chọn' : 'Đổi lựa chọn'}
+                </button>
+                <Segmented
+                  strong
+                  label="Chế độ xem"
+                  value={workspaceTab}
+                  onChange={setWorkspaceTab}
+                  options={[
+                    { id: 'inspector', label: 'Bảng quyết định', icon: Table2 },
+                    { id: 'recommend', label: 'Xếp hạng', icon: CheckCircle2 },
+                  ]}
+                />
                 </div>
               </div>
 
               {/* Exclusion Reason Chips */}
               {matrixResult.excluded.length > 0 && (
-                <div className="mt-2.5 pt-2.5 border-t border-[#edf4ef] flex flex-wrap items-center gap-1.5 text-[11px] text-[#5c7266]">
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
                   <span>Đã loại {matrixResult.excluded.length} món tại tầng HỘI:</span>
                   {excludeReasonSummary.unavailable > 0 && (
-                    <span className="px-2 py-0.5 rounded bg-[#fdebe2] text-[#c2410c]">
+                    <span className="px-2 py-0.5 rounded bg-danger-tint text-danger">
                       Hết hàng: {excludeReasonSummary.unavailable}
                     </span>
                   )}
                   {excludeReasonSummary.waitTime > 0 && (
-                    <span className="px-2 py-0.5 rounded bg-[#fdebe2] text-[#c2410c]">
+                    <span className="px-2 py-0.5 rounded bg-danger-tint text-danger">
                       Chờ &gt; {config.maxWaitTime}p: {excludeReasonSummary.waitTime}
                     </span>
                   )}
                   {excludeReasonSummary.allergy > 0 && (
-                    <span className="px-2 py-0.5 rounded bg-[#fdebe2] text-[#c2410c]">
+                    <span className="px-2 py-0.5 rounded bg-danger-tint text-danger">
                       Dị ứng: {excludeReasonSummary.allergy}
                     </span>
                   )}
                   {excludeReasonSummary.dietary > 0 && (
-                    <span className="px-2 py-0.5 rounded bg-[#fdebe2] text-[#c2410c]">
+                    <span className="px-2 py-0.5 rounded bg-danger-tint text-danger">
                       Chế độ ăn: {excludeReasonSummary.dietary}
                     </span>
                   )}
                   {excludeReasonSummary.disliked > 0 && (
-                    <span className="px-2 py-0.5 rounded bg-[#fdebe2] text-[#c2410c]">
+                    <span className="px-2 py-0.5 rounded bg-danger-tint text-danger">
                       Nguyên liệu kiêng: {excludeReasonSummary.disliked}
                     </span>
                   )}
@@ -759,145 +792,98 @@ export default function App() {
             </section>
 
             {/* WORKSPACE CONTENT */}
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(240px,32%)] lg:!shrink lg:flex-1 lg:min-h-[520px] lg:grid-rows-[minmax(0,1fr)]">
+            <div className="min-w-0 min-h-0 lg:overflow-y-auto">
             {workspaceTab === 'recommend' ? (
               sortedCombos.length === 0 ? (
-                <div className="bg-white border border-[#dce7df] rounded-xl p-10 text-center">
-                  <AlertTriangle className="w-8 h-8 text-[#d97724] mx-auto mb-2" />
-                  <h2 className="text-sm font-semibold text-[#13241c]">
+                <div className="bg-white border border-line rounded-xl p-10 text-center">
+                  <AlertTriangle className="w-8 h-8 text-amber mx-auto mb-2" />
+                  <h2 className="text-sm font-semibold text-ink">
                     Không sinh được tổ hợp thực đơn nào thỏa mãn toàn bộ ràng buộc
                   </h2>
-                  <p className="text-xs text-[#5c7266] mt-1">
-                    Hãy nới lỏng dị ứng, chế độ ăn hoặc tăng ngân sách / thời gian chờ tối đa ở cột bên trái.
+                  <p className="text-xs text-ink-3 mt-1">
+                    Bấm “Đổi lựa chọn” để bỏ bớt dị ứng, đổi chế độ ăn hoặc tắt lọc cứng nguyên liệu không thích.
                   </p>
                   <button
                     type="button"
                     onClick={() => setConfig(DEFAULT_CONFIG)}
-                    className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1e6f50] text-white text-xs font-semibold cursor-pointer"
+                    className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Đặt lại bộ lọc mặc định
                   </button>
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="flex flex-col min-h-0 lg:h-full">
                   {/* Ranked Combos & Dishes Section */}
-                  <section className="bg-white border border-[#dce7df] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(19,36,28,0.03)]">
-                    <div className="px-4 py-3 border-b border-[#dce7df] bg-[#f8fbf9] flex flex-col gap-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h2 className="text-sm font-bold text-[#13241c]">
+                  <section className="bg-white border border-line rounded-xl overflow-hidden flex flex-col min-h-0 lg:flex-1">
+                    <div className="px-4 py-3 border-b border-line bg-panel flex flex-wrap items-center justify-between gap-2">
+                      <div className="contents">
+                        <div className="w-full">
+                          <h2 className="text-sm font-bold text-ink">
                             {rankingView === 'combo'
-                              ? `Bảng Xếp Hạng Combo Đề Xuất (${comboResult.totalFeasible} tổ hợp)`
-                              : `Bảng Xếp Hạng Món Lẻ (${filteredDishes.length} món đạt HỘI)`}
+                              ? 'Bảng xếp hạng combo'
+                              : `Bảng xếp hạng món lẻ (${filteredDishes.length} món đạt HỘI)`}
                           </h2>
-                          <p className="text-[11px] text-[#6b8075]">
+                          <p className="text-xs text-ink-3">
                             {rankingView === 'combo'
-                              ? 'Tích tối đa 4 combo để đối chiếu trên Radar K1–K5 · Huy hiệu ▲/▼ cho biết biến động hạng'
-                              : 'Xếp hạng TOPSIS Tầng 1 (Cᵢ*) · Tích tối đa 4 món để đối chiếu trên Radar G1–G7'}
+                              ? 'Chọn tối đa 4 để so sánh, chọn thêm sẽ thay cái sớm nhất. # là hạng TOPSIS.'
+                              : 'Chọn tối đa 4 để so sánh, chọn thêm sẽ thay cái sớm nhất. # là hạng TOPSIS.'}
                           </p>
                         </div>
 
-                        <div className="inline-flex items-center bg-[#edf4ef] p-0.5 rounded-lg border border-[#d6e5db] text-[11px] shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRankingView('dish');
-                              setRadarMode('dish');
-                            }}
-                            className={`px-3 py-1 rounded-md font-medium cursor-pointer transition-colors ${
-                              rankingView === 'dish'
-                                ? 'bg-white text-[#1e6f50] font-semibold shadow-xs'
-                                : 'text-[#475c51] hover:text-[#13241c]'
-                            }`}
-                          >
-                            Món lẻ ({matrixResult.valid.length})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRankingView('combo');
-                              setRadarMode('combo');
-                            }}
-                            className={`px-3 py-1 rounded-md font-medium cursor-pointer transition-colors ${
-                              rankingView === 'combo'
-                                ? 'bg-white text-[#1e6f50] font-semibold shadow-xs'
-                                : 'text-[#475c51] hover:text-[#13241c]'
-                            }`}
-                          >
-                            Combo ({comboResult.totalFeasible})
-                          </button>
-                        </div>
+                        <Segmented
+                          label="Loại xếp hạng"
+                          value={rankingView}
+                          onChange={(view) => {
+                            setRankingView(view);
+                            setRadarMode(view);
+                          }}
+                          options={[
+                            { id: 'dish', label: `Món lẻ (${matrixResult.valid.length})` },
+                            { id: 'combo', label: `Combo (${comboResult.totalFeasible})` },
+                          ]}
+                        />
                       </div>
 
                       {rankingView === 'combo' ? (
-                        <div className="flex flex-wrap items-center gap-1 bg-[#edf4ef] p-0.5 rounded-lg border border-[#d6e5db] text-[11px] w-fit">
-                          {[
+                        <Segmented
+                          label="Sắp xếp combo"
+                          value={comboSort}
+                          onChange={setComboSort}
+                          options={[
                             { id: 'topsis', label: 'TOPSIS' },
                             { id: 'cost', label: 'Rẻ nhất' },
                             { id: 'rating', label: 'Rating' },
                             { id: 'popular', label: 'Best-seller' },
-                          ].map((s) => (
-                            <button
-                              key={s.id}
-                              type="button"
-                              onClick={() => setComboSort(s.id)}
-                              className={`px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors ${
-                                comboSort === s.id
-                                  ? 'bg-white text-[#1e6f50] font-semibold'
-                                  : 'text-[#475c51] hover:text-[#13241c]'
-                              }`}
-                            >
-                              {s.label}
-                            </button>
-                          ))}
-                        </div>
+                          ]}
+                        />
                       ) : (
-                        <div className="flex flex-wrap items-center gap-1 bg-[#edf4ef] p-0.5 rounded-lg border border-[#d6e5db] text-[11px] w-fit">
-                          {[
+                        <Segmented
+                          label="Nhóm món"
+                          value={dishCategoryFilter}
+                          onChange={setDishCategoryFilter}
+                          options={[
                             { id: 'all', label: `Tất cả (${matrixResult.valid.length})` },
-                            {
-                              id: 'Main Course',
-                              label: `Món chính (${matrixResult.valid.filter((d) => d.category === 'Main Course').length})`,
-                            },
-                            {
-                              id: 'Appetizer',
-                              label: `Khai vị (${matrixResult.valid.filter((d) => d.category === 'Appetizer').length})`,
-                            },
-                            {
-                              id: 'Beverage',
-                              label: `Đồ uống (${matrixResult.valid.filter((d) => d.category === 'Beverage').length})`,
-                            },
-                            {
-                              id: 'Dessert',
-                              label: `Tráng miệng (${matrixResult.valid.filter((d) => d.category === 'Dessert').length})`,
-                            },
-                          ].map((cat) => (
-                            <button
-                              key={cat.id}
-                              type="button"
-                              onClick={() => setDishCategoryFilter(cat.id)}
-                              className={`px-2 py-1 rounded-md font-medium cursor-pointer transition-colors ${
-                                dishCategoryFilter === cat.id
-                                  ? 'bg-white text-[#1e6f50] font-semibold'
-                                  : 'text-[#475c51] hover:text-[#13241c]'
-                              }`}
-                            >
-                              {cat.label}
-                            </button>
-                          ))}
-                        </div>
+                            ...['Main Course', 'Appetizer', 'Beverage', 'Dessert'].map((id) => ({
+                              id,
+                              label: `${labelOf(id)} (${matrixResult.valid.filter((d) => d.category === id).length})`,
+                            })),
+                          ]}
+                        />
                       )}
                     </div>
 
                     {rankingView === 'combo' ? (
                       <>
-                        <div className="divide-y divide-[#edf4ef] max-h-[500px] overflow-y-auto">
-                          {visibleCombos.map((cb, idx) => {
+                        <div role="region" aria-label="Bảng xếp hạng combo" tabIndex={0} className="relative divide-y divide-mist max-h-[500px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-y-auto">
+                          {visibleCombos.map((cb) => {
                             const checkIdx = checkedComboIds.indexOf(cb.comboId);
                             const isChecked = checkIdx !== -1;
                             const slotColor = isChecked
                               ? PALETTE_SLOTS[checkIdx % PALETTE_SLOTS.length].stroke
                               : null;
+                            const slotInk = isChecked ? PALETTE_SLOTS[checkIdx % PALETTE_SLOTS.length].ink : null;
 
                             const prevRank = prevRankMap.get(cb.comboSignature);
                             const rankDelta =
@@ -907,7 +893,7 @@ export default function App() {
                               <div
                                 key={cb.comboId}
                                 className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors tabular-nums ${
-                                  isChecked ? 'bg-[#f4f9f6]' : 'hover:bg-[#f8fbf9]'
+                                  isChecked ? 'bg-selected' : 'hover:bg-panel'
                                 }`}
                               >
                                 <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -918,22 +904,22 @@ export default function App() {
                                       toggleCheckedCombo(cb.comboId);
                                       setRadarMode('combo');
                                     }}
-                                    className="w-4 h-4 mt-0.5 cursor-pointer shrink-0"
-                                    style={{ accentColor: slotColor || '#1e6f50' }}
+                                    className="mt-0.5 cursor-pointer shrink-0"
+                                    style={{ accentColor: slotColor || 'var(--color-brand)' }}
                                     aria-label={`Chọn Combo #${cb.comboRank} để đối chiếu`}
                                   />
 
                                   <div className="flex flex-col items-center shrink-0 w-10">
                                     <span
                                       className="font-mono text-xs font-bold"
-                                      style={{ color: slotColor || '#13241c' }}
+                                      style={{ color: slotInk || 'var(--color-ink)' }}
                                     >
-                                      #{idx + 1}
+                                      #{cb.comboRank}
                                     </span>
                                     {rankDelta !== null && rankDelta !== 0 && (
                                       <span
-                                        className={`inline-flex items-center text-[10px] font-mono font-semibold ${
-                                          rankDelta > 0 ? 'text-[#1e6f50]' : 'text-[#c2410c]'
+                                        className={`inline-flex items-center text-[11px] font-mono font-semibold ${
+                                          rankDelta > 0 ? 'text-brand' : 'text-danger'
                                         }`}
                                         title="Thay đổi thứ hạng TOPSIS so với lần tính trước"
                                       >
@@ -956,42 +942,35 @@ export default function App() {
                                     onClick={() => setDetailComboId(cb.comboId)}
                                     className="min-w-0 flex-1 text-left cursor-pointer group"
                                   >
-                                    {/* Category-tagged dish pills */}
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      {cb.items.map((dish) => (
-                                        <span
-                                          key={dish.id}
-                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-[#dce7df] group-hover:border-[#9dc4ae] text-[11px]"
-                                        >
-                                          <span className="text-[9px] font-semibold uppercase text-[#6b8075]">
-                                            {CATEGORY_SHORT[dish.category] || dish.category}
-                                          </span>
-                                          <span className="font-semibold text-[#13241c]">
-                                            {dish.dish_name}
-                                          </span>
-                                        </span>
-                                      ))}
+                                    <div className="text-sm font-semibold text-ink leading-snug group-hover:text-brand">
+                                      {cb.items.map((dish) => dish.dish_name).join(' + ')}
                                       {cb.tags.map((tag) => (
                                         <span
                                           key={tag}
-                                          className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#eaf5ef] text-[#1e6f50] border border-[#cde4d6]"
+                                          className="ml-1.5 inline-block align-middle px-1.5 rounded text-[11px] font-semibold bg-brand-tint text-brand"
                                         >
                                           {tag}
                                         </span>
                                       ))}
                                     </div>
 
-                                    <div className="text-[11px] text-[#6b8075] flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5">
+                                    <div className="text-xs text-ink-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5">
                                       <span>{cb.kcalPerPerson} kcal/ng</span>
                                       <span>·</span>
                                       <span className="inline-flex items-center gap-0.5">
-                                        <Star className="w-3 h-3 text-[#d97724] fill-[#d97724]" />
+                                        <Star className="w-3 h-3 text-amber fill-amber" />
                                         {cb.avgRating}
                                       </span>
                                       <span>·</span>
-                                      <span>Chờ tối đa {cb.maxPrepTime}p</span>
+                                      <span className={cb.maxPrepTime > config.maxWaitTime ? 'font-semibold text-danger' : ''}>
+                                        Chờ tối đa {cb.maxPrepTime}p
+                                        {cb.maxPrepTime > config.maxWaitTime && ` (quá ${config.maxWaitTime}p)`}
+                                      </span>
                                       <span>·</span>
-                                      <span>{cb.totalServings} khẩu phần</span>
+                                      <span className={cb.totalServings < config.partySize ? 'font-semibold text-danger' : ''}>
+                                        {cb.totalServings} khẩu phần
+                                        {cb.totalServings < config.partySize && ` (thiếu cho ${config.partySize} người)`}
+                                      </span>
                                     </div>
                                   </button>
                                 </div>
@@ -999,28 +978,29 @@ export default function App() {
                                 {/* Right Metrics */}
                                 <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-7 sm:pl-0">
                                   <div className="text-right">
-                                    <div className="font-mono text-xs font-bold text-[#13241c]">
+                                    <div className="font-mono text-xs font-bold text-ink">
                                       ${cb.totalCost.toFixed(2)}
                                     </div>
-                                    <div className="text-[10px] font-mono text-[#6b8075]">
-                                      {cb.budgetUsedPct}% ngân sách
+                                    <div className="text-xs font-mono font-bold text-brand">
+                                      Cₖ* {cb.comboTopsisC.toFixed(3)}
                                     </div>
-                                  </div>
-
-                                  <div className="text-right min-w-[54px]">
-                                    <div className="text-[10px] font-mono text-[#6b8075]">Cₖ*</div>
-                                    <div className="font-mono text-xs font-bold text-[#1e6f50]">
-                                      {cb.comboTopsisC.toFixed(3)}
+                                    <div
+                                      className={`text-[11px] font-mono ${
+                                        cb.overBudget ? 'font-semibold text-danger' : 'text-ink-3'
+                                      }`}
+                                    >
+                                      {cb.budgetUsedPct}% ngân sách
                                     </div>
                                   </div>
 
                                   <button
                                     type="button"
                                     onClick={() => setDetailComboId(cb.comboId)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#dce7df] bg-white hover:bg-[#edf4ef] text-[11px] font-medium text-[#13241c] cursor-pointer"
+                                    title="Chi tiết"
+                                    className="relative inline-flex items-center justify-center min-w-8 pointer-coarse:min-w-11 rounded-lg border border-line bg-white hover:bg-mist cursor-pointer"
                                   >
-                                    <Eye className="w-3.5 h-3.5 text-[#1e6f50]" />
-                                    Chi tiết
+                                    <Eye className="w-4 h-4 text-brand" aria-hidden="true" />
+                                    <span className="sr-only">Chi tiết</span>
                                   </button>
                                 </div>
                               </div>
@@ -1029,11 +1009,11 @@ export default function App() {
                         </div>
 
                         {sortedCombos.length > 15 && (
-                          <div className="px-4 py-2 border-t border-[#edf4ef] bg-[#f8fbf9] text-center">
+                          <div className="px-4 py-2 border-t border-mist bg-panel text-center">
                             <button
                               type="button"
                               onClick={() => setShowAllCombos((v) => !v)}
-                              className="text-xs font-semibold text-[#1e6f50] hover:underline cursor-pointer"
+                              className="text-xs font-semibold text-brand hover:underline cursor-pointer"
                             >
                               {showAllCombos
                                 ? 'Thu gọn về Top 15 combo'
@@ -1045,11 +1025,11 @@ export default function App() {
                     ) : (
                       <>
                         {filteredDishes.length === 0 ? (
-                          <div className="p-6 text-center text-xs text-[#6b8075]">
+                          <div className="p-6 text-center text-xs text-ink-3">
                             Không có món nào thuộc nhóm này thỏa mãn điều kiện lọc HỘI.
                           </div>
                         ) : (
-                          <div className="divide-y divide-[#edf4ef] max-h-[500px] overflow-y-auto">
+                          <div role="region" aria-label="Bảng xếp hạng món lẻ" tabIndex={0} className="relative divide-y divide-mist max-h-[500px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-y-auto">
                             {visibleDishes.map((dish) => {
                               const inSelectedCombo = highlightedDishIds.has(dish.id);
                               const dishRadarIdx = checkedDishIds.indexOf(dish.id);
@@ -1057,14 +1037,17 @@ export default function App() {
                               const dishSlotColor = isDishChecked
                                 ? PALETTE_SLOTS[dishRadarIdx % PALETTE_SLOTS.length].stroke
                                 : null;
+                              const dishSlotInk = isDishChecked
+                                ? PALETTE_SLOTS[dishRadarIdx % PALETTE_SLOTS.length].ink
+                                : null;
 
                               return (
                                 <div
                                   key={dish.id}
                                   className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors tabular-nums ${
                                     isDishChecked
-                                      ? 'bg-[#f4f9f6]'
-                                      : 'hover:bg-[#f8fbf9]'
+                                      ? 'bg-selected'
+                                      : 'hover:bg-panel'
                                   }`}
                                 >
                                   <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -1076,14 +1059,14 @@ export default function App() {
                                         setRadarMode('dish');
                                       }}
                                       aria-label={`Chọn ${dish.dish_name} để so sánh Radar`}
-                                      className="w-4 h-4 mt-0.5 cursor-pointer shrink-0"
-                                      style={{ accentColor: dishSlotColor || '#1e6f50' }}
+                                      className="mt-0.5 cursor-pointer shrink-0"
+                                      style={{ accentColor: dishSlotColor || 'var(--color-brand)' }}
                                     />
 
                                     <div className="flex flex-col items-center shrink-0 w-10">
                                       <span
                                         className="font-mono text-xs font-bold"
-                                        style={{ color: dishSlotColor || '#13241c' }}
+                                        style={{ color: dishSlotInk || 'var(--color-ink)' }}
                                       >
                                         #{dish.topsisRank}
                                       </span>
@@ -1091,47 +1074,50 @@ export default function App() {
 
                                     <div className="min-w-0 flex-1">
                                       <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-xs font-bold text-[#13241c]">
+                                        <span className="text-xs font-bold text-ink">
                                           {dish.dish_name}
                                         </span>
-                                        <span className="px-1.5 py-0 rounded bg-white border border-[#dce7df] text-[10px] font-medium text-[#475c51]">
-                                          {CATEGORY_SHORT[dish.category] || dish.category}
+                                        <span className="px-1.5 py-0 rounded bg-white border border-line text-[11px] font-medium text-ink-2">
+                                          {labelOf(dish.category)}
                                         </span>
-                                        <span className="text-[11px] text-[#6b8075]">
-                                          {dish.cuisine_type} · {dish.food_type}
+                                        <span className="text-xs text-ink-3">
+                                          {labelOf(dish.cuisine_type)} · {labelOf(dish.food_type)}
                                         </span>
                                         {inSelectedCombo && (
-                                          <span className="px-1.5 py-0 rounded bg-[#eaf5ef] text-[#1e6f50] text-[10px] font-semibold border border-[#cde4d6]">
-                                            Trong Combo #1
+                                          <span className="px-1.5 py-0 rounded bg-brand-tint text-brand text-[11px] font-semibold border border-brand-line">
+                                            Trong Combo #{checkedCombos[0].comboRank}
                                           </span>
                                         )}
                                       </div>
 
-                                      <div className="text-[11px] font-mono text-[#6b8075] flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1">
+                                      <div className="text-xs font-mono text-ink-3 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1">
                                         <span className="inline-flex items-center gap-0.5">
-                                          <Flame className="w-3 h-3 text-[#d97724]" />
+                                          <Flame className="w-3 h-3 text-amber" />
                                           {dish.calories} kcal
                                         </span>
                                         <span className="inline-flex items-center gap-0.5">
-                                          <Users className="w-3 h-3 text-[#1e6f50]" />
+                                          <Users className="w-3 h-3 text-brand" />
                                           {dish.serving_size} ng
                                         </span>
                                         <span className="inline-flex items-center gap-0.5">
-                                          <Clock className="w-3 h-3 text-[#1d6a8a]" />
-                                          {dish.prep_time_min}p
+                                          <Clock className="w-3 h-3 text-sea" />
+                                          <span className={dish.prep_time_min > config.maxWaitTime ? 'font-semibold text-danger' : ''}>
+                                            {dish.prep_time_min}p
+                                            {dish.prep_time_min > config.maxWaitTime && ` (quá ${config.maxWaitTime}p)`}
+                                          </span>
                                         </span>
                                         <span className="inline-flex items-center gap-0.5">
-                                          <Star className="w-3 h-3 text-[#d97724] fill-[#d97724]" />
+                                          <Star className="w-3 h-3 text-amber fill-amber" />
                                           {dish.customer_rating}
                                         </span>
                                         <span className="inline-flex items-center gap-0.5">
-                                          <TrendingUp className="w-3 h-3 text-[#7c3a6b]" />
+                                          <TrendingUp className="w-3 h-3 text-plum" />
                                           {dish.units_sold}
                                         </span>
                                       </div>
 
                                       {dish.hasDislikedIng && (
-                                        <p className="text-[10px] text-[#c2410c] mt-0.5">
+                                        <p className="text-[11px] text-danger mt-0.5">
                                           Lưu ý: chứa nguyên liệu không thích ({dish.matchedDisliked.join(', ')})
                                         </p>
                                       )}
@@ -1140,13 +1126,13 @@ export default function App() {
 
                                   <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pl-7 sm:pl-0">
                                     <div className="text-right">
-                                      <div className="font-mono text-xs font-bold text-[#13241c]">
+                                      <div className="font-mono text-xs font-bold text-ink">
                                         ${dish.selling_price.toFixed(2)}
                                       </div>
                                     </div>
                                     <div className="text-right min-w-[54px]">
-                                      <div className="text-[10px] font-mono text-[#6b8075]">Cᵢ*</div>
-                                      <div className="font-mono text-xs font-bold text-[#1e6f50]">
+                                      <div className="text-[11px] font-mono text-ink-3">Cᵢ*</div>
+                                      <div className="font-mono text-xs font-bold text-brand">
                                         {dish.topsisC.toFixed(3)}
                                       </div>
                                     </div>
@@ -1158,11 +1144,11 @@ export default function App() {
                         )}
 
                         {filteredDishes.length > 10 && (
-                          <div className="px-4 py-2 border-t border-[#edf4ef] bg-[#f8fbf9] text-center">
+                          <div className="px-4 py-2 border-t border-mist bg-panel text-center">
                             <button
                               type="button"
                               onClick={() => setShowAllDishes((v) => !v)}
-                              className="text-xs font-semibold text-[#1e6f50] hover:underline cursor-pointer"
+                              className="text-xs font-semibold text-brand hover:underline cursor-pointer"
                             >
                               {showAllDishes
                                 ? 'Thu gọn về Top 10 món'
@@ -1174,59 +1160,6 @@ export default function App() {
                     )}
                   </section>
 
-                  {/* Dual-Mode Radar Comparison (Combo K1–K5 | Dish G1–G7) */}
-                  <section className="bg-white border border-[#dce7df] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(19,36,28,0.03)]">
-                    <div className="px-4 py-2.5 border-b border-[#dce7df] bg-[#f8fbf9] flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <BarChart3 className="w-4 h-4 text-[#1e6f50]" />
-                        <h2 className="text-xs font-bold uppercase tracking-wide text-[#13241c]">
-                          {radarMode === 'combo'
-                            ? `Biểu đồ Radar Combo K1–K5 (${checkedCombos.length}/4 đã chọn)`
-                            : `Biểu đồ Radar Món lẻ G1–G7 (${checkedDishes.length}/4 đã chọn)`}
-                        </h2>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <div className="inline-flex items-center bg-[#edf4ef] p-0.5 rounded-lg border border-[#d6e5db] text-[11px]">
-                          <button
-                            type="button"
-                            onClick={() => setRadarMode('dish')}
-                            className={`px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors ${
-                              radarMode === 'dish'
-                                ? 'bg-white text-[#1e6f50] font-semibold shadow-xs'
-                                : 'text-[#475c51] hover:text-[#13241c]'
-                            }`}
-                          >
-                            Món lẻ (G1–G7)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setRadarMode('combo')}
-                            className={`px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors ${
-                              radarMode === 'combo'
-                                ? 'bg-white text-[#1e6f50] font-semibold shadow-xs'
-                                : 'text-[#475c51] hover:text-[#13241c]'
-                            }`}
-                          >
-                            Combo (K1–K5)
-                          </button>
-                        </div>
-
-                        {matrixResult.spearmanRho !== null && (
-                          <span className="text-[11px] font-mono text-[#5c7266] hidden sm:inline">
-                            ρ(TOPSIS, WSM) = {matrixResult.spearmanRho.toFixed(3)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="p-4">
-                      <RadarChart
-                        mode={radarMode}
-                        combos={checkedCombos}
-                        dishes={checkedDishes}
-                      />
-                    </div>
-                  </section>
                 </div>
               )
             ) : (
@@ -1241,44 +1174,44 @@ export default function App() {
                   onStageChange={setInspectorStage}
                 />
 
-                <section className="bg-white border border-[#dce7df] rounded-xl p-4 space-y-3 shadow-[0_1px_2px_rgba(19,36,28,0.03)]">
+                <section className="bg-white border border-line rounded-xl p-4 space-y-3 shadow-[0_1px_2px_rgba(19,36,28,0.03)]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                      <Calculator className="w-4 h-4 text-[#1e6f50]" />
-                      <h2 className="text-xs font-bold uppercase tracking-wide text-[#13241c]">
+                      <Calculator className="w-4 h-4 text-brand" />
+                      <h2 className="text-sm font-bold text-ink">
                         {inspectorStage === 'dish'
                           ? 'Công thức chuẩn hóa Tầng 1 (G1–G7)'
                           : 'Công thức chuẩn hóa Tầng 2 (K1–K5)'}
                       </h2>
                     </div>
                     {matrixResult.spearmanRho !== null && (
-                      <span className="text-[11px] font-mono text-[#5c7266]">
+                      <span className="text-xs font-mono text-ink-3">
                         Tương quan Tầng 1 ρ(TOPSIS, WSM) = {matrixResult.spearmanRho.toFixed(3)}
                       </span>
                     )}
                   </div>
 
-                  <p className="text-xs text-[#475c51] leading-relaxed">
+                  <p className="text-xs text-ink-2 leading-relaxed">
                     {inspectorStage === 'dish' ? (
                       <>
                         <strong>Tầng 1 (Món lẻ {dssData.menu.length}×7):</strong> Lọc cứng HỘI → chuẩn hóa{' '}
-                        <span className="font-mono text-[#13241c]">rᵢⱼ ∈ [0, 1]</span> → nhân trọng số{' '}
-                        <span className="font-mono text-[#13241c]">vᵢⱼ = rᵢⱼ · wⱼ</span> → TOPSIS{' '}
-                        <span className="font-mono text-[#13241c]">Cᵢ*</span> để chọn Top-K món theo từng danh mục.
+                        <span className="font-mono text-ink">rᵢⱼ ∈ [0, 1]</span> → nhân trọng số{' '}
+                        <span className="font-mono text-ink">vᵢⱼ = rᵢⱼ · wⱼ</span> → TOPSIS{' '}
+                        <span className="font-mono text-ink">Cᵢ*</span> để chọn Top-K món theo từng danh mục.
                       </>
                     ) : (
                       <>
                         <strong>Tầng 2 (Tổ hợp Combo):</strong> Sinh tổ hợp thỏa ngân sách & khẩu phần → chuẩn hóa 5 tiêu chí{' '}
-                        <span className="font-mono text-[#13241c]">K1–K5</span> → TOPSIS{' '}
-                        <span className="font-mono text-[#13241c]">Cₖ*</span> để xếp hạng toàn bộ combo khả thi.
+                        <span className="font-mono text-ink">K1–K5</span> → TOPSIS{' '}
+                        <span className="font-mono text-ink">Cₖ*</span> để xếp hạng toàn bộ combo khả thi.
                       </>
                     )}
                   </p>
 
-                  <div className="overflow-x-auto rounded-lg border border-[#dce7df]">
-                    <table className="w-full text-[11px] border-collapse tabular-nums">
+                  <div role="region" aria-label="Bảng công thức" tabIndex={0} className="overflow-x-auto rounded-lg border border-line">
+                    <table className="w-full text-xs border-collapse tabular-nums">
                       <thead>
-                        <tr className="bg-[#f4f8f5] border-b border-[#dce7df] text-[#5c7266]">
+                        <tr className="bg-canvas border-b border-line text-ink-3">
                           <th className="py-1.5 px-2.5 text-left">
                             {inspectorStage === 'dish' ? 'Tiêu chí Tầng 1' : 'Tiêu chí Tầng 2'}
                           </th>
@@ -1292,7 +1225,7 @@ export default function App() {
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#edf4ef]">
+                      <tbody className="divide-y divide-mist">
                         {(inspectorStage === 'dish' ? CRITERIA_META : COMBO_CRITERIA_META).map((c) => {
                           const weightVal =
                             inspectorStage === 'dish'
@@ -1300,13 +1233,13 @@ export default function App() {
                               : (comboResult.comboWeights[c.key] || 0) * 100;
                           return (
                             <tr key={c.id}>
-                              <td className="py-1.5 px-2.5 font-semibold text-[#13241c] whitespace-nowrap">
+                              <td className="py-1.5 px-2.5 font-semibold text-ink whitespace-nowrap">
                                 {c.id} · {c.name}
                               </td>
-                              <td className="py-1.5 px-2.5 font-mono text-[10px] text-[#475c51]">
+                              <td className="py-1.5 px-2.5 font-mono text-[11px] text-ink-2">
                                 {c.formula}
                               </td>
-                              <td className="py-1.5 px-2.5 text-right font-mono font-semibold text-[#1e6f50]">
+                              <td className="py-1.5 px-2.5 text-right font-mono font-semibold text-brand">
                                 {weightVal.toFixed(0)}%
                               </td>
                             </tr>
@@ -1318,22 +1251,62 @@ export default function App() {
                 </section>
               </div>
             )}
+            </div>
+                  {/* Dual-Mode Radar Comparison (Combo K1–K5 | Dish G1–G7) */}
+                  <section className="bg-white border border-line rounded-xl overflow-hidden flex flex-col min-h-0">
+                    <div className="px-4 py-2.5 border-b border-line bg-panel flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <BarChart3 className="w-4 h-4 text-brand" />
+                        <h2 className="text-sm font-bold text-ink">
+                          {radarMode === 'combo'
+                            ? `Biểu đồ Radar Combo K1–K5 (${checkedCombos.length}/4 đã chọn)`
+                            : `Biểu đồ Radar Món lẻ G1–G7 (${checkedDishes.length}/4 đã chọn)`}
+                        </h2>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Segmented
+                          label="Dữ liệu radar"
+                          className="shrink-0 !flex-nowrap whitespace-nowrap"
+                          value={radarMode}
+                          onChange={setRadarMode}
+                          options={[
+                            { id: 'dish', label: 'Món lẻ' },
+                            { id: 'combo', label: 'Combo' },
+                          ]}
+                        />
+
+                        {matrixResult.spearmanRho !== null && (
+                          <span className="text-xs font-mono text-ink-3 hidden sm:inline">
+                            ρ(TOPSIS, WSM) = {matrixResult.spearmanRho.toFixed(3)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div role="region" aria-label="Biểu đồ radar" tabIndex={0} className="p-4 min-h-0 overflow-y-auto">
+                      <RadarChart
+                        mode={radarMode}
+                        combos={checkedCombos}
+                        dishes={checkedDishes}
+                      />
+                    </div>
+                  </section>
+            </div>
           </div>
-        </div>
       </main>
 
       {/* Modals */}
-      <RestaurantMenuModal
-        isOpen={showMenuModal}
-        onClose={() => setShowMenuModal(false)}
-        menu={dssData.menu}
-      />
+      {showMenuModal && (
+        <RestaurantMenuModal onClose={() => setShowMenuModal(false)} menu={dssData.menu} />
+      )}
 
-      <ScenarioDetailModal
-        scenario={activeDetailCombo}
-        config={config}
-        onClose={() => setDetailComboId(null)}
-      />
+      {activeDetailCombo && (
+        <ScenarioDetailModal
+          scenario={activeDetailCombo}
+          config={config}
+          onClose={() => setDetailComboId(null)}
+        />
+      )}
     </div>
   );
 }
